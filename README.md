@@ -29,6 +29,15 @@
 - **C 정적 점검**: 세미콜론·scanf의 &·`if (x = 3)`·배열 범위(`i <= N`)·초기화 안 된 변수를 같은 사다리 형식으로
 - **버그 예제**: Python 8개, C 4개. 힌트 1개 이하로 해결하면 🏅 스스로 해결 기록
 
+## 4단계: 📚 언어 사전 (라이트 버전)
+"같은 기능, 다른 언어" 비교 사전이에요. print · printf · cout · Console.WriteLine이 모두 같은 일(화면에 출력)을 한다는 걸 한눈에 보여줘요.
+- **19개 항목**: 기본(주석·변수·자료형·형 바꾸기·main·공구함) / 입출력(출력·포맷·입력) / 조건·반복(비교·if·for·while·break) / 함수(만들기·return) / 묶음(리스트·길이·칸 번호)
+- **검색**: 한글이든 코드든 (출력, print, printf, 반복, for, &&, %d …) · **분류 칩**으로 걸러 보기
+- **언어별 코드 나란히**: Python / C / C++ / C# — 지금 고른 언어 칸이 맨 앞. Python·C는 1단계 색 구분, C++·C#은 "미리보기 · 확장 예정"
+- **📖 이 코드 읽어보기**: 그 코드를 코드 읽기 탭으로 보내요 (C는 #include·main을 붙여 실행되는 전체 코드로). 원래 코드는 [되돌리기]로 복구
+- **📚 다른 언어로는?**: 코드 읽기에서 print·printf·for·if·def·return·len·input·scanf·#include 같은 단어 카드를 열면 사전 항목으로 바로 가요
+- 모든 예시 코드는 gcc · g++ · mcs(C#) · python3로 실제 컴파일·실행해서 확인했어요
+
 - 지원 언어: Python, C (C#은 추가 예정)
 
 ## 실행 방법
@@ -51,6 +60,7 @@ baekji-escape/
 ├─ app.js              코드 읽기 화면 (범례, 카드, 이름 바꾸기, 저장, 모드 탭)
 ├─ practice-ui.js      필사 연습 화면 (①~④ 단계)
 ├─ debug-ui.js         힌트 디버깅 화면 (실행, 사다리, 기록)
+├─ dict-ui.js          언어 사전 화면 (검색, 분류 칩, 항목 카드)
 ├─ engine/
 │  ├─ core.js          공통 도우미 (언어 등록, 한국어 조사 고르기)
 │  ├─ tokenizer.js     코드를 단어(토큰)로 자르기
@@ -62,13 +72,15 @@ baekji-escape/
 │  └─ py-runner.js     워커 띄우기 · 3초 시간 제한 · 결과 받기
 └─ languages/
    ├─ python.js        Python 사전 · 규칙 · 예제
-   └─ c.js             C 사전 · 규칙 · 예제
+   ├─ c.js             C 사전 · 규칙 · 예제
+   └─ dictionary.js    📚 언어 사전 데이터 (항목 · 비유 · 검색어 · 차이 포인트 · 언어별 코드)
 ```
 
 ## 새 언어 추가하기
 
 1. `languages/c.js`를 복사해서 `languages/csharp.js`로 만들고 `id`, `label`, 사전, 규칙, 예제를 바꿉니다.
 2. `index.html`의 `app.js` 위에 `<script src="languages/csharp.js"></script>` 한 줄을 추가합니다.
+3. 언어 사전: `languages/dictionary.js`의 `langs`에 언어 한 줄, 각 항목 `code`에 칸 하나를 추가합니다. 언어 파일이 등록돼 있으면 그 칸은 자동으로 색 구분되고 "미리보기" 표시가 사라져요.
 
 ## 배포 (Vercel)
 

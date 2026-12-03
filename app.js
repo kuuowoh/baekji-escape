@@ -28,6 +28,7 @@
     readView: $('#readView'),
     practiceView: $('#practiceView'),
     debugView: $('#debugView'),
+    dictView: $('#dictView'),
     legend: $('#legend'),
     focusBanner: $('#focusBanner'),
     scroll: $('#resultScroll'),
@@ -78,7 +79,7 @@
     popTokIndex: null,
     saveOk: true,
     dismissedGuess: null, // '그대로 볼게요'를 누른 조합 (예: 'python>c')
-    mode: 'read',         // 'read' 코드 읽기 / 'practice' 필사 연습 / 'debug' 힌트 디버깅
+    mode: 'read',         // 'read' 코드 읽기 / 'practice' 필사 연습 / 'debug' 힌트 디버깅 / 'dict' 언어 사전
   };
 
   function loadStore() {
@@ -111,7 +112,7 @@
     state.notes = saved.notes !== false;
     state.tipHidden = !!saved.tipHidden;
     state.langId = B.languages[saved.lang] ? saved.lang : B.languageOrder[0];
-    state.mode = ['practice', 'debug'].includes(saved.mode) ? saved.mode : 'read';
+    state.mode = ['practice', 'debug', 'dict'].includes(saved.mode) ? saved.mode : 'read';
 
     buildLangButtons();
     setMode(state.mode, true);
@@ -155,15 +156,16 @@
     saveStore();
   }
 
-  /* ---------- 모드 탭 (코드 읽기 / 필사 연습 / 나중에 힌트 디버깅) ---------- */
+  /* ---------- 모드 탭 (코드 읽기 / 필사 연습 / 힌트 디버깅 / 언어 사전) ---------- */
   function setMode(mode, quiet) {
     state.mode = mode;
     el.modeTabs.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.mode === mode)));
     el.readView.hidden = mode !== 'read';
     el.practiceView.hidden = mode !== 'practice';
     el.debugView.hidden = mode !== 'debug';
+    if (el.dictView) el.dictView.hidden = mode !== 'dict';
     closePopover();
-    if (mode !== 'read') hideToast(); // 필사·디버깅 화면의 안내 칸을 가리지 않게
+    if (mode !== 'read') hideToast(); // 필사·디버깅·사전 화면의 안내 칸을 가리지 않게
     if (!quiet) saveStore();
     document.dispatchEvent(new CustomEvent('baekji:mode', { detail: { mode } }));
   }
@@ -390,7 +392,18 @@
     el.pop.style.top = top + 'px';
   }
 
+  /** 단어 카드 = 종류별 설명 + (사전에 있으면) [📚 다른 언어로는?] */
   function cardHtml(r, t) {
+    return cardBody(r, t) + dictLinkHtml(r, t);
+  }
+  function dictLinkHtml(r, t) {
+    const D = B.dictionary;
+    const item = D && D.find(r.lang.id, t);
+    if (!item) return '';
+    return `<div class="pop-dict"><button type="button" class="linkish" data-dict="${esc(item.id)}">📚 다른 언어로는?</button> <span class="pop-small">${esc(item.icon)} ${esc(item.name)} — Python · C · C++ · C# 나란히 보기</span></div>`;
+  }
+
+  function cardBody(r, t) {
     const L = r.lang;
     const meta = CAT_META[t.cat];
     const word = t.type === 'directive' ? t.word : t.type === 'comment' ? (t.text.length > 40 ? t.text.slice(0, 38) + '…' : t.text) : fullText(r, t);
@@ -571,6 +584,35 @@
     saveStore();
   }
 
+  /**
+   * 다른 화면(언어 사전)에서 코드를 코드 읽기 입력창으로 보내요.
+   * 언어가 다르면 언어도 바꾸고, 입력창에 내 코드가 있었다면 [되돌리기]로 언어·코드를 원래대로 돌려요.
+   */
+  function loadCode(langId, src, title) {
+    if (!B.languages[langId]) return;
+    const prevLang = state.langId;
+    if (langId !== prevLang) switchLanguage(langId);
+    const before = el.input.value;
+    setCode(src);
+    setMode('read');
+    el.scroll.scrollTop = 0;
+    el.input.scrollTop = 0;
+    const what = `'${title}' ${lang().label} 코드를 코드 읽기로 가져왔어요.`;
+    const changedLang = langId !== prevLang;
+    if ((before.trim() && before !== src) || changedLang) {
+      toast(what, {
+        label: '되돌리기',
+        run: () => {
+          setCode(before);
+          if (changedLang) switchLanguage(prevLang);
+          toast('원래 코드로 되돌렸어요.');
+        },
+      });
+    } else {
+      toast(what);
+    }
+  }
+
   /* ---------- 알림 ---------- */
   let toastTimer = null;
   function hideToast() {
@@ -701,6 +743,14 @@
       if (g) { gotoLine(Number(g.dataset.goto)); return; }
       if (ev.target.closest('[data-undo]')) {
         if (lastUndo != null) { setCode(lastUndo); lastUndo = null; closePopover(); toast('이름을 원래대로 되돌렸어요.'); }
+        return;
+      }
+      const dl = ev.target.closest('[data-dict]');
+      if (dl) {
+        const word = el.pop.querySelector('.pop-word') ? el.pop.querySelector('.pop-word').textContent : '';
+        closePopover();
+        setMode('dict');
+        document.dispatchEvent(new CustomEvent('baekji:dict-focus', { detail: { id: dl.dataset.dict, word, lang: state.langId } }));
       }
     });
     el.pop.addEventListener('submit', (ev) => {
@@ -744,6 +794,8 @@
     /** 다른 화면(힌트 디버깅 편집기 등)에서 코드를 고쳤을 때 입력창과 맞춰요 */
     setCode: (src) => { if (el.input.value !== src) setCode(src); },
     toast: (text, action) => toast(text, action),
+    /** 언어 사전 → 코드 읽기 탭으로 코드 보내기 */
+    loadCode: (langId, src, title) => loadCode(langId, src, title),
   };
 
   init();

@@ -27,6 +27,7 @@
       <button type="button" role="tab" data-mode="read" aria-selected="true" aria-controls="readView">📖 코드 읽기</button>
       <button type="button" role="tab" data-mode="practice" aria-selected="false" aria-controls="practiceView">✍️ 필사 연습</button>
       <button type="button" role="tab" data-mode="debug" aria-selected="false" aria-controls="debugView">🧩 힌트 디버깅</button>
+      <button type="button" role="tab" data-mode="dict" aria-selected="false" aria-controls="dictView">📚 언어 사전</button>
     </nav>
     <div class="controls">
       <div class="seg" role="radiogroup" aria-label="언어 선택" id="langSeg"></div>
@@ -85,6 +86,9 @@
   <!-- 힌트 디버깅 화면 (debug-ui.js 가 채워요) -->
   <main class="practice-view debug-view" id="debugView" role="tabpanel" aria-label="힌트 디버깅" hidden></main>
 
+  <!-- 📚 언어 사전 (dict-ui.js 가 채워요) -->
+  <main class="practice-view dict-view" id="dictView" role="tabpanel" aria-label="언어 사전" hidden></main>
+
   <!-- 단어 설명 카드 -->
   <div class="popover" id="popover" role="dialog" aria-modal="false" aria-label="단어 설명" tabindex="-1" hidden></div>
   <!-- 짧은 알림 -->
@@ -107,8 +111,10 @@
   <script src="languages/python.js"></script>
   <script src="languages/c.js"></script>
   <!-- <script src="languages/csharp.js"></script>  ← C# 추가 예정 -->
+  <script src="languages/dictionary.js"></script>
   <script src="app.js"></script>
   <script src="practice-ui.js"></script>
   <script src="debug-ui.js"></script>
+  <script src="dict-ui.js"></script>
 </body>
 </html>
