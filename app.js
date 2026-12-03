@@ -24,6 +24,9 @@
     tip: $('#tipBar'),
     tipClose: $('#tipClose'),
     langBanner: $('#langBanner'),
+    modeTabs: $('#modeTabs'),
+    readView: $('#readView'),
+    practiceView: $('#practiceView'),
     legend: $('#legend'),
     focusBanner: $('#focusBanner'),
     scroll: $('#resultScroll'),
@@ -74,6 +77,7 @@
     popTokIndex: null,
     saveOk: true,
     dismissedGuess: null, // '그대로 볼게요'를 누른 조합 (예: 'python>c')
+    mode: 'read',         // 'read' 코드 읽기 / 'practice' 필사 연습
   };
 
   function loadStore() {
@@ -87,7 +91,7 @@
   function saveStore() {
     try {
       window.localStorage.setItem(STORE_KEY, JSON.stringify({
-        lang: state.langId, codes: state.codes, notes: state.notes, tipHidden: state.tipHidden,
+        lang: state.langId, codes: state.codes, notes: state.notes, tipHidden: state.tipHidden, mode: state.mode,
       }));
       state.saveOk = true;
     } catch (e) {
@@ -106,8 +110,10 @@
     state.notes = saved.notes !== false;
     state.tipHidden = !!saved.tipHidden;
     state.langId = B.languages[saved.lang] ? saved.lang : B.languageOrder[0];
+    state.mode = saved.mode === 'practice' ? 'practice' : 'read';
 
     buildLangButtons();
+    setMode(state.mode, true);
     el.notes.checked = state.notes;
     el.tip.hidden = state.tipHidden;
     switchLanguage(state.langId, true);
@@ -148,6 +154,17 @@
     saveStore();
   }
 
+  /* ---------- 모드 탭 (코드 읽기 / 필사 연습 / 나중에 힌트 디버깅) ---------- */
+  function setMode(mode, quiet) {
+    state.mode = mode;
+    el.modeTabs.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.mode === mode)));
+    el.readView.hidden = mode !== 'read';
+    el.practiceView.hidden = mode !== 'practice';
+    closePopover();
+    if (!quiet) saveStore();
+    document.dispatchEvent(new CustomEvent('baekji:mode', { detail: { mode } }));
+  }
+
   /* ---------- 분석 + 그리기 ---------- */
   let timer = null;
   function scheduleAnalyze() {
@@ -164,6 +181,8 @@
       state.result = null;
     }
     render();
+    // 필사 연습 화면 등 다른 화면에 "코드가 바뀌었어요"라고 알려요
+    document.dispatchEvent(new CustomEvent('baekji:analyzed'));
   }
 
   function render() {
@@ -572,6 +591,11 @@
 
   /* ---------- 이벤트 ---------- */
   function bindEvents() {
+    el.modeTabs.addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-mode]');
+      if (b && b.dataset.mode !== state.mode) setMode(b.dataset.mode);
+    });
+
     el.input.addEventListener('input', () => { closePopover(); scheduleAnalyze(); });
 
     // Tab 키 → 스페이스 4칸
@@ -702,5 +726,14 @@
     document.body.insertAdjacentHTML('afterbegin', '<p style="padding:16px;color:#c2372c">언어 파일을 불러오지 못했어요. 파일 구조를 확인해 주세요.</p>');
     return;
   }
+  // 다른 화면(practice-ui.js)이 쓸 수 있게 꼭 필요한 것만 열어둬요
+  window.BaekjiApp = {
+    get: () => ({ code: el.input.value, lang: lang(), result: state.result }),
+    getMode: () => state.mode,
+    setMode: (m) => setMode(m),
+    switchLanguage: (id) => switchLanguage(id, false, true),
+    toast: (text, action) => toast(text, action),
+  };
+
   init();
 })();

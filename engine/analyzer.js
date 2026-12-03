@@ -129,7 +129,10 @@
         if (!open || !open.match) return [];
         const inner = sig.slice(open.k + 1, open.match.k);
         if (!inner.length) return [];
-        return X.splitTop(inner, ',');
+        const parts = X.splitTop(inner, ',');
+        // max(1, 2,) 처럼 끝에 쉼표가 있으면 마지막 빈칸은 빼요
+        if (parts.length > 1 && !parts[parts.length - 1].length) parts.pop();
+        return parts;
       },
       /** 토큰 배열을 맨 바깥 깊이의 sep 기호로 나누기 */
       splitTop(arr, sep) {
