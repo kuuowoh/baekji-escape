@@ -37,7 +37,43 @@
     steps: [false, false, false, false],
     selfEdit: false,
     lastErr: null,
+    problemCode: null,   // 마지막으로 문제가 났던 코드 (해결 판정 비교용)
   };
+
+  /* ---------- 같은 코드인지(줄 대부분이 같은지) ---------- */
+  function codeLines(src) {
+    return String(src || '').split('\n').map((l) => l.replace(/\s+/g, '')).filter(Boolean);
+  }
+  /** 두 코드의 줄을 순서대로 맞춰 본 비율(0~1). 공백·들여쓰기는 무시해요. */
+  function codeSimilarity(a, b) {
+    const A = codeLines(a);
+    const Bl = codeLines(b);
+    if (!A.length || !Bl.length) return 0;
+    const dp = Array.from({ length: A.length + 1 }, () => new Array(Bl.length + 1).fill(0));
+    for (let i = 1; i <= A.length; i++) {
+      for (let j = 1; j <= Bl.length; j++) {
+        dp[i][j] = A[i - 1] === Bl[j - 1] ? dp[i - 1][j - 1] + 1 : Math.max(dp[i - 1][j], dp[i][j - 1]);
+      }
+    }
+    return dp[A.length][Bl.length] / Math.max(A.length, Bl.length);
+  }
+  const SAME_CODE = 0.5; // 줄의 절반 이상이 같으면 '같은 문제를 고친 코드'로 봐요
+  const isSameProblem = (code) => ds.problemCode != null && codeSimilarity(code, ds.problemCode) >= SAME_CODE;
+  /** 문제가 난 코드를 기억해요. 전혀 다른 코드의 문제라면 힌트 수도 새로 세요. */
+  function noteProblem(code) {
+    if (ds.problemCode != null && !isSameProblem(code)) {
+      ds.sessionHints = 0;
+      ds.opened.clear();
+    }
+    ds.problemCode = code;
+    ds.hadProblem = true;
+  }
+  function forgetProblem() {
+    ds.hadProblem = false;
+    ds.sessionHints = 0;
+    ds.opened.clear();
+    ds.problemCode = null;
+  }
 
   /* ---------- 화면 뼈대 ---------- */
   function shell() {
@@ -148,7 +184,7 @@
         { title: '고치고 다시 실행하기', sub: '해결!' },
       ];
     }
-    return D.STEPS.map((s) => ({ title: s.title, sub: s.sub }));
+    return D.STEPS.map((s) => ({ title: s.n === 4 && ds.langId === 'c' ? '고치고 다시 점검하기' : s.title, sub: s.sub }));
   }
   function currentStep() {
     if (!ds.mode) return -1;
@@ -213,7 +249,7 @@
       : `<li class="lad-locked">🔒 힌트 ${i + 1} · ${h.label}</li>`)).join('');
     const btn = k < 4
       ? `<button type="button" class="btn-primary" data-next-hint="${idx}">${k === 3 ? '🔓 답 공개 (힌트 4/4)' : `💡 다음 힌트 보기 (${k + 1}/4)`}</button>`
-      : '<span class="pr-small">힌트를 다 열었어요. 고친 뒤 다시 실행해 보세요!</span>';
+      : `<span class="pr-small">힌트를 다 열었어요. 고친 뒤 다시 ${L.verb === '점검' || ds.langId === 'c' ? '점검' : '실행'}해 보세요!</span>`;
     return `<div class="ladder" data-ladder="${idx}">
       <div class="lad-head"><b>🪜 힌트 사다리</b><span class="lad-title">${esc(L.title)}</span><span class="lad-count">힌트 ${k}/4</span></div>
       <p class="pr-small">먼저 스스로 찾아보고, 막히면 한 칸씩 열어보세요. 답은 맨 마지막에만 나와요.</p>
@@ -337,7 +373,7 @@
     ds.cList = list;
     ds.mode = list.length ? 'check' : null;
     ds.steps = [false, false, false, false];
-    if (list.length) ds.hadProblem = true;
+    if (list.length) noteProblem(editor().value);
     $('.dbg-out').innerHTML = `
       <div class="dbg-block warnbox"><b>📡 파이썬 엔진을 불러오지 못했어요.</b> 인터넷 연결을 확인해 주세요. 그동안 <b>코드만 보고</b> 힌트를 드릴게요.
         <p class="pr-small">${/worker/.test(msg) ? '이 브라우저에서는 백그라운드 실행(Web Worker)을 쓸 수 없어요.' : '연결되면 ▶ 실행을 다시 눌러보세요.'}</p></div>
@@ -358,7 +394,7 @@
         const d = D.diffOutput(expected, r.stdout);
         if (!d.same) {
           const L = D.wrongResultLadder(code, expected, r.stdout);
-          setProblem(L, 'wrong');
+          setProblem(L, 'wrong', code);
           html += diffHtml(d) + `<div class="dbg-block"><button type="button" class="btn-ghost trace-btn" data-trace>🔎 반복문 안에 print 넣어서 실행해 보기</button>
             <p class="pr-small">전공자는 결과가 이상하면 중간중간 상자 값을 print로 찍어봐요. 내 코드는 바꾸지 않고, 임시로 한 줄 넣어 실행해요.</p></div>` + ladderHtml(ds.current, 'py');
           out.innerHTML = html;
@@ -368,7 +404,7 @@
         }
         html += '<div class="dbg-block okbox">🎯 기대한 결과와 똑같아요!</div>';
       }
-      out.innerHTML = html + solvedHtml();
+      out.innerHTML = html + solvedHtml(code);
       clearProblem();
       return;
     }
@@ -376,7 +412,7 @@
     // 2) 시간 초과 (무한 루프)
     if (r.timeout) {
       const L = D.timeoutLadder(code);
-      setProblem(L, 'timeout');
+      setProblem(L, 'timeout', code);
       out.innerHTML = `<div class="dbg-block"><h4>🖥️ 화면 출력 <small>(멈추기 전까지)</small></h4>${stdoutHtml(r.stdout, false)}</div>
         <div class="dbg-block err dbg-msg"><h4>⏱ 3초가 지나도 끝나지 않아서 멈췄어요</h4>
           <p>프로그램이 스스로 끝나지 않으면 컴퓨터는 영원히 기다려요. <b>끝나지 않는 반복(무한 루프)</b>일 수 있어요.</p></div>
@@ -394,7 +430,7 @@
 
     // 3) 에러
     const L = D.pythonLadder(r, code);
-    setProblem(L, 'error');
+    setProblem(L, 'error', code);
     ds.lastErr = r;
     out.innerHTML = `
       <div class="dbg-block"><h4>🖥️ 화면 출력</h4>${stdoutHtml(r.stdout, r.cut)}</div>
@@ -407,12 +443,12 @@
     renderSteps();
   }
 
-  function setProblem(L, mode) {
+  function setProblem(L, mode, code) {
+    noteProblem(code);
     const item = makeItem(L);
     if (!ds.current || ds.current.key !== item.key) ds.steps = [false, false, false, false];
     ds.current = item;
     ds.mode = mode;
-    ds.hadProblem = true;
   }
   function clearProblem() {
     ds.current = null;
@@ -423,7 +459,13 @@
     renderSteps();
   }
 
-  function solvedHtml() {
+  function solvedHtml(code) {
+    if (ds.hadProblem && !isSameProblem(code)) {
+      // 아까 문제가 난 코드와 전혀 다른 코드 → 해결로 세지 않아요
+      forgetProblem();
+      return `<div class="dbg-block okbox">✅ ${ds.langId === 'c' ? '점검에서 문제를 찾지 못했어요.' : '에러 없이 끝났어요.'}
+        <p class="pr-small">아까 문제가 났던 코드와 많이 달라서, 이번 실행은 '해결' 기록에 넣지 않았어요. 같은 코드를 고쳐서 다시 ${ds.langId === 'c' ? '점검' : '실행'}하면 해결로 세요.</p></div>`;
+    }
     if (!ds.hadProblem) return `<div class="dbg-block okbox">✅ 에러 없이 끝났어요.${ds.langId === 'c' ? '' : ' 결과가 맞는지 궁금하면 🎯 기대한 결과를 적어보세요.'}</div>`;
     const n = ds.sessionHints;
     const self = n <= 1;
@@ -432,13 +474,11 @@
     stats.history.unshift({ at: Date.now(), lang: ds.langId, hints: n });
     stats.history = stats.history.slice(0, 30);
     saveStats();
-    ds.hadProblem = false;
-    ds.sessionHints = 0;
-    ds.opened.clear();
+    forgetProblem();
     return `<div class="solved">
       <div class="big">해결했어요! 🎉 ${n === 0 ? '힌트 없이 스스로 고쳤어요' : n < 4 ? `힌트 ${n}개만 썼어요` : `힌트 ${n}개를 쓰고 끝까지 해냈어요`}</div>
       ${self ? '<div class="badge-self">🏅 스스로 해결</div>' : ''}
-      <p>방금 따라간 순서 — <b>마지막 줄 읽기 → 줄로 가기 → 상자 값 확인 → 고치고 다시 실행</b> — 를 다음 에러에서도 써보세요.</p>
+      <p>방금 따라간 순서 — <b>${ds.langId === 'c' ? '점검 결과 읽기 → 줄로 가기 → 상자 값 따라가기 → 고치고 다시 점검' : '마지막 줄 읽기 → 줄로 가기 → 상자 값 확인 → 고치고 다시 실행'}</b> — 를 다음 에러에서도 써보세요.</p>
     </div>`;
   }
 
@@ -464,7 +504,7 @@
       ${stdoutHtml(r.stdout, r.cut, true)}
       ${r.timeout ? '<p class="pr-small">⏱ 3초가 지나서 멈췄어요. 같은 값이 계속 나오면, 그 상자가 반복 안에서 안 바뀌는 거예요.</p>' : ''}
       ${!r.ok && !r.timeout ? `<p class="pr-small">중간에 에러가 났어요: ${esc((r.type || '') + ' ' + (r.msg || ''))}</p>` : ''}
-      <p class="tip">💡 🔎 줄을 위에서부터 읽으며, 상자 값이 <b>처음으로 예상과 달라지는 순간</b>을 찾아보세요.</p></div>`;
+      <p class="trace-tip">💡 🔎 줄을 위에서부터 읽으며, 상자 값이 <b>처음으로 예상과 달라지는 순간</b>을 찾아보세요.</p></div>`;
     const anchor = $('[data-trace]');
     if (anchor) anchor.closest('.dbg-block').insertAdjacentHTML('afterend', html);
     else $('.dbg-out').insertAdjacentHTML('beforeend', html);
@@ -489,7 +529,7 @@
     const out = $('.dbg-out');
     ds.current = null;
     if (!list.length) {
-      out.innerHTML = (ds.hadProblem ? solvedHtml() : '') +
+      out.innerHTML = (ds.hadProblem ? solvedHtml(code) : '') +
         '<div class="dbg-block okbox">✅ 코드 점검에서 찾은 문제가 없어요. <span class="pr-small">C는 브라우저에서 실행하지 않았으니, 진짜 컴파일러로도 꼭 확인해 보세요.</span></div>';
       clearProblem();
       return;
@@ -498,7 +538,7 @@
     if (firstKey !== list[0].key) ds.steps = [false, false, false, false];
     ds.cList = list;
     ds.mode = 'check';
-    ds.hadProblem = true;
+    noteProblem(code);
     out.innerHTML = `<div class="dbg-block"><b>🔍 점검 결과: 문제 ${list.length}개</b> <span class="pr-small">위에서부터 하나씩 고쳐 보세요. 한 줄의 실수가 아래 줄 에러를 만들기도 해요.</span></div>` +
       list.map((it, i) => problemCard(it, i)).join('');
     highlightLine(list[0].ladder.line, false);
@@ -538,9 +578,7 @@
     fitEditor();
     if ($('.dbg-inputs')) $('.dbg-inputs').value = ex.inputs || '';
     if ($('.dbg-expected')) $('.dbg-expected').value = ex.expected || '';
-    ds.hadProblem = false;
-    ds.sessionHints = 0;
-    ds.opened.clear();
+    forgetProblem();
     $('.dbg-out').innerHTML = `<div class="dbg-block">🐞 <b>${esc(ex.title)}</b> 예제를 불러왔어요. ${ds.langId === 'c' ? '🔍 코드 점검하기' : '▶ 실행'}을 눌러보세요.</div>`;
     clearProblem();
   });
@@ -561,7 +599,7 @@
   function show() {
     const { lang } = App.get();
     if (!$('.dbg-layout') || ds.langId !== lang.id) {
-      ds.current = null; ds.cList = []; ds.mode = null; ds.hadProblem = false; ds.sessionHints = 0; ds.opened.clear();
+      ds.current = null; ds.cList = []; ds.mode = null; forgetProblem();
       ds.steps = [false, false, false, false];
       shell();
       return;

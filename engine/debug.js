@@ -68,18 +68,32 @@
   const typeKo = (t) => (TYPE_KO[t] ? `${TYPE_KO[t]}(${t})` : t);
 
   /** 고칠 줄 정보 → 힌트4 HTML */
-  function fixHtml(fix) {
+  /** 줄 앞 공백을 눈에 보이게: Tab → ⇥, 스페이스 → · */
+  function showWs(text) {
+    const m = /^[ \t]*/.exec(text);
+    const lead = [...m[0]].map((ch) => (ch === '\t' ? '<span class="ws-tab">⇥</span>' : '<span class="ws-sp">·</span>')).join('');
+    return lead + esc(text.slice(m[0].length));
+  }
+  function fixLineHtml(l, cls, sign, ws) {
+    const o = typeof l === 'string' ? { text: l } : l;
+    const body = ws ? showWs(o.text) : esc(o.text);
+    const tag = o.tag ? `<span class="fix-tag">${esc(o.tag)}</span>` : '';
+    return `<div class="fix-line ${o.ctx ? 'ctx' : cls}"><span class="sg">${o.ctx ? ' ' : sign}</span>${tag}<code>${body || ' '}</code></div>`;
+  }
+  function fixHtml(fix, verb) {
+    const v = verb || '실행';
     if (!fix) return '정답 줄을 정해 드리기 어려운 경우예요. 위 힌트를 따라 직접 찾아보세요.';
     let html = '';
     if (fix.line) html += `<div class="fix-head">고칠 줄: <b>${fix.line}번째 줄</b>${fix.where ? ' ' + esc(fix.where) : ''}</div>`;
     if ((fix.before && fix.before.length) || (fix.after && fix.after.length)) {
       html += '<div class="fix-box">';
-      (fix.before || []).forEach((l) => { html += `<div class="fix-line del"><span class="sg">−</span><code>${esc(l) || ' '}</code></div>`; });
-      (fix.after || []).forEach((l) => { html += `<div class="fix-line add"><span class="sg">+</span><code>${esc(l) || ' '}</code></div>`; });
+      (fix.before || []).forEach((l) => { html += fixLineHtml(l, 'del', '−', fix.showWs); });
+      (fix.after || []).forEach((l) => { html += fixLineHtml(l, 'add', '+', fix.showWs); });
       html += '</div>';
+      if (fix.showWs) html += '<p class="pr-small">⇥ = Tab, · = 스페이스 한 칸 (눈에 보이게 표시만 한 거예요)</p>';
     }
     if (fix.note) html += `<p class="fix-note">${fix.note}</p>`;
-    html += '<p class="pr-small">코드 전체를 대신 고치지 않아요. 이 부분만 직접 고친 뒤 다시 실행해 보세요.</p>';
+    html += `<p class="pr-small">코드 전체를 대신 고치지 않아요. 이 부분만 직접 고친 뒤 다시 ${v}해 보세요.</p>`;
     return html;
   }
 
@@ -88,7 +102,8 @@
       kind: o.kind, type: o.type, title: o.title, line: o.line || null, focus: o.focus || [],
       msgKo: o.msgKo || '', compiler: o.compiler || '', compilerNote: o.compilerNote || '',
       fix: o.fix || null,
-      hints: [o.h1, o.h2, o.h3, fixHtml(o.fix)].map((html, i) => ({ label: LABELS[i], html })),
+      verb: o.verb || '실행',
+      hints: [o.h1, o.h2, o.h3, fixHtml(o.fix, o.verb)].map((html, i) => ({ label: LABELS[i], html })),
     };
   }
 
@@ -140,7 +155,7 @@
     TabError: '📏 <b>TabError</b> = 들여쓰기에 탭과 스페이스가 섞였어요. 파이썬 눈에는 칸 수가 달라 보여요.',
     TypeError: '🧪 <b>TypeError</b> = 종류가 다른 것끼리 계산하려 한 거예요. 글자 상자와 숫자 상자는 그냥 더할 수 없어요. ("사과" + 3 = ?)',
     ValueError: '🔢 <b>ValueError</b> = 종류는 맞는데 값이 이상한 거예요. int()는 글자를 숫자로 바꾸는 변환기인데, 숫자 모양이 아닌 글자는 바꿀 수 없어요.',
-    IndexError: '🎫 <b>IndexError</b> = 없는 칸 번호를 부른 거예요. 줄 세운 상자들(리스트)의 칸 번호는 <b>0번부터</b>라서, 3칸짜리면 0·1·2번까지만 있어요.',
+    IndexError: '🎫 <b>IndexError</b> = 없는 칸 번호를 부른 거예요. 줄 세운 상자들(리스트)의 칸 번호는 <b>0번부터</b>라서, N칸짜리면 0번부터 N-1번까지만 있어요.',
     ZeroDivisionError: '🍬 <b>ZeroDivisionError</b> = 0으로 나누려 한 거예요. 사탕 10개를 0명에게 나눠줄 수는 없죠.',
     KeyError: '🗝️ <b>KeyError</b> = 사전에 없는 열쇠로 사물함을 열려고 한 거예요.',
     AttributeError: '🔧 <b>AttributeError</b> = 상자에 없는 도구를 점(.)으로 꺼내려 한 거예요. 상자 종류마다 가진 도구가 달라요.',
@@ -175,6 +190,28 @@
 
     /* --- 문법 에러들 --- */
     if (type === 'SyntaxError' || type === 'IndentationError' || type === 'TabError') {
+      const allLines = String(src).split('\n');
+      const tabLines = allLines.map((t, i) => ({ t, n: i + 1 })).filter((x) => /^[ \t]*\t/.test(x.t) && x.t.trim());
+      const spaceLines = allLines.filter((t) => /^ +\S/.test(t));
+      if (type === 'TabError' || /inconsistent use of tabs and spaces/.test(msg) || (type === 'IndentationError' && /unindent does not match|unexpected indent/.test(msg) && spaceLines.length && tabLines.some((x) => n && Math.abs(x.n - n) <= 3))) {
+        const toSpaces = (t) => t.replace(/^[ \t]+/, (ws) => ws.replace(/\t/g, '    '));
+        // 고칠 줄: 에러 줄 + 그 근처(앞뒤 3줄)의 Tab 줄들
+        const near = tabLines.filter((x) => n && Math.abs(x.n - n) <= 3).slice(0, 3).map((x) => x.n);
+        const fixLines = near.length ? near : (n ? [n] : []);
+        const ctxLine = n && !fixLines.includes(n) ? n : null; // 에러 줄이 스페이스 줄이면 '그대로'로 같이 보여줘요
+        return ladder(Object.assign(base, {
+          kind: 'tab-mix', title: 'Tab과 스페이스 섞임',
+          h2: KIND.TabError + '<br>Tab 한 번과 스페이스 4칸은 화면에선 똑같아 보여도, 파이썬에게는 서로 다른 글자예요. 자로 잰 칸과 눈대중 칸을 섞어 쓴 셈이에요.',
+          h3: `${n ? `${n}번째 줄과 위 줄` : '이 줄과 위 줄'}의 들여쓰기, 하나는 <b>Tab</b>이고 하나는 <b>스페이스</b> 아닐까요? 눈으로는 똑같아 보여요.`,
+          fix: {
+            line: fixLines.join('·'), showWs: true,
+            before: fixLines.map((k) => ({ text: allLines[k - 1], tag: `${k}번째 줄` })),
+            after: fixLines.map((k) => ({ text: toSpaces(allLines[k - 1]), tag: `${k}번째 줄` }))
+              .concat(ctxLine ? [{ text: allLines[ctxLine - 1], tag: `${ctxLine}번째 줄 (그대로)`, ctx: true }] : []),
+            note: `들여쓰기를 전부 <b>스페이스 4칸</b>으로 통일해요.${tabLines.length > fixLines.length ? ` (Tab이 든 줄이 ${tabLines.length}줄 더 있어요: ${tabLines.filter((x) => !fixLines.includes(x.n)).map((x) => x.n).slice(0, 8).join(', ')}번째 줄)` : ''} 이 편집기에서는 Tab 키를 누르면 스페이스 4칸이 들어가요.`,
+          },
+        }));
+      }
       if (/expected ':'/.test(msg)) {
         return ladder(Object.assign(base, {
           kind: 'colon', title: '콜론(:) 빠짐',
@@ -310,7 +347,10 @@
         return ladder(Object.assign(base, {
           kind: 'name-later', title: '만들기 전에 사용',
           h3: `${H.name(name)} 상자는 <b>${defLine}번째 줄</b>에서 만들어져요. 그런데 ${n}번째 줄이 그보다 먼저 실행돼요. 상자를 만들기 전에 꺼내 쓸 수 있을까요?`,
-          fix: { line: defLine, where: `→ ${n}번째 줄보다 위로 옮기기`, before: [lineOf(src, defLine)], note: `${defLine}번째 줄을 ${n}번째 줄보다 위로 옮겨요. 코드는 위에서 아래로 차례로 실행돼요.` },
+          fix: { line: defLine, where: `→ ${n}번째 줄보다 위로 옮기기`,
+            before: [{ text: lineOf(src, defLine), tag: `${defLine}번째 줄에서 빼기` }],
+            after: [{ text: indentOf(lineOf(src, n)) + lineOf(src, defLine).trim(), tag: `${n}번째 줄 위에 넣기` }, { text: lineOf(src, n), tag: `${n}번째 줄 (그대로)`, ctx: true }],
+            note: `${defLine}번째 줄을 지우는 게 아니라 <b>${n}번째 줄보다 위로 옮겨요</b>. 코드는 위에서 아래로 차례로 실행돼요.` },
         }));
       }
       return ladder(Object.assign(base, {
@@ -395,17 +435,31 @@
       const C = loc(cname);
       const I = idxVar ? loc(idxVar) : null;
       const loop = enclosingLoop(res, n);
-      let fix = { line: n, note: `칸 번호는 0번부터 ${C && C.len != null ? `${C.len - 1}번` : '(칸 수 - 1)번'}까지만 써요.` };
+      let fix = C && C.len === 0
+        ? { line: n, note: `꺼내기 전에 ${H.code(`if len(${cname}) > 0:`)}처럼 비어 있지 않은지 먼저 확인하거나, 꺼내기 전에 값을 넣어 둬요.` }
+        : { line: n, note: `칸 번호는 0번부터 ${C && C.len != null ? `${C.len - 1}번` : '(칸 수 - 1)번'}까지만 써요.` };
       if (loop && /range\s*\(.*\+\s*1\s*\)/.test(loop.text)) {
         fix = { line: loop.line, before: [loop.text], after: [loop.text.replace(/\s*\+\s*1(\s*\))/, '$1')], note: 'range(n)은 0번부터 n-1번까지 번호표를 뽑아요. 이미 칸 수만큼 뽑으니 +1이 필요 없어요.' };
+      } else if (loop && C && C.len > 0 && idxVar && new RegExp(`^\\s*for\\s+${idxVar}\\s+in\\s+range\\(\\s*\\d+\\s*\\)`).test(loop.text)) {
+        fix = { line: loop.line, before: [loop.text], after: [loop.text.replace(/range\(\s*\d+\s*\)/, `range(len(${cname}))`)], note: `${H.name(cname)}${josa(cname, '은/는')} ${C.len}칸이에요. 숫자를 직접 쓰는 대신 ${H.code(`len(${cname})`)}으로 칸 수만큼만 돌게 해요.` };
       } else if (loop && /<=/.test(loop.text) && /^\s*while\b/.test(loop.text)) {
         fix = { line: loop.line, before: [loop.text], after: [loop.text.replace('<=', '<')], note: '"작거나 같다(<=)"면 마지막에 칸 수와 같은 번호까지 가요. "작다(<)"로 바꿔요.' };
       }
-      const nums = C && C.len != null ? `${H.name(cname)}${josa(cname, '은/는')} <b>${C.len}칸</b>이라 칸 번호는 0번부터 <b>${C.len - 1}번</b>까지예요. ` : '';
+      const what = C && C.type === 'str' ? '글자(str)의 글자 번호' : C && C.type === 'tuple' ? '묶음(tuple)의 칸 번호' : '줄 세운 상자들(리스트)의 칸 번호';
+      let h2 = `🎫 <b>IndexError</b> = 없는 칸 번호를 부른 거예요. ${what}는 <b>0번부터</b> 시작해요.`;
+      if (C && C.len != null) {
+        const nm = H.name(cname);
+        if (C.len === 0) h2 += ` 그런데 ${nm}${josa(cname, '은/는')} <b>빈 줄(0칸)</b>이라 꺼낼 칸이 하나도 없어요.`;
+        else if (C.len <= 6) h2 += ` ${nm}${josa(cname, '은/는')} <b>${C.len}칸</b>짜리라서 <b>${Array.from({ length: C.len }, (_, i) => i).join('·')}번</b>까지만 있어요.`;
+        else h2 += ` ${nm}${josa(cname, '은/는')} <b>${C.len}칸</b>짜리라서 <b>0번부터 ${C.len - 1}번</b>까지만 있어요.`;
+      } else {
+        h2 += ' N칸짜리면 0번부터 N-1번까지만 있어요. (칸이 3개면 0·1·2번)';
+      }
+      const nums = C && C.len === 0 ? `${H.name(cname)}${josa(cname, '이/가')} 비어 있어요(0칸). 비어 있는데 꺼내려 하진 않았나요? ` : C && C.len != null ? `${H.name(cname)}${josa(cname, '은/는')} <b>${C.len}칸</b>이라 칸 번호는 0번부터 <b>${C.len - 1}번</b>까지예요. ` : '';
       const at = I ? `${H.name(idxVar)}${josa(idxVar, '이/가')} <b>${esc(I.repr)}</b>일 때 멈췄어요. ` : idxText ? `칸 번호 ${H.code(idxText)}의 값을 아래 표에서 확인해 보세요. ` : '';
       return ladder(Object.assign(base, {
-        kind: 'index', title: '없는 칸 번호', focus: [cname, idxVar].filter(Boolean),
-        h3: `${at}${nums}${loop ? `${loop.line}번째 줄의 반복이 번호를 몇 번까지 만드나요?` : '이 번호가 왜 그렇게 커졌는지 따라가 보세요.'}`,
+        kind: 'index', title: '없는 칸 번호', focus: [cname, idxVar].filter(Boolean), h2,
+        h3: `${at}${nums}${loop ? `${loop.line}번째 줄의 반복이 번호를 몇 번까지 만드나요?` : C && C.len === 0 ? `${H.name(cname)}에 값을 넣는 줄이 이 줄보다 먼저 실행되나요?` : '이 번호가 왜 그렇게 커졌는지 따라가 보세요.'}`,
         fix,
       }));
     }
@@ -783,6 +837,7 @@
       const cfg = WARN[w.code];
       const title = cfg ? cfg.title : '코드에서 이상한 곳';
       out.push(ladder({
+        verb: res.lang.id === 'c' ? '점검' : '실행',
         kind: w.code, type: 'Check', title, line: w.line + 1,
         compiler: cfg && cfg.compiler ? cfg.compiler(w, c) : '',
         compilerNote: cfg && cfg.compilerNote ? cfg.compilerNote : '',
@@ -821,7 +876,7 @@
           const n = f.line + 1;
           const t = c.text(f.line);
           out.push(ladder({
-            kind: 'array-oob', type: 'Check', title: '배열 칸을 넘어감', line: n, focus: [arr, v],
+            verb: '점검', kind: 'array-oob', type: 'Check', title: '배열 칸을 넘어감', line: n, focus: [arr, v],
             compiler: '', compilerNote: '컴파일러는 아무 말도 안 해요. 실행하면 엉뚱한 값이 나오거나 프로그램이 멈출 수 있어요. 그래서 꼭 직접 따라가 봐야 해요.',
             h1: `<b>${n}번째 줄</b>의 반복 조건을 보세요. 이 문제는 컴파일러도 알려주지 않아요.`,
             h2: `🎫 ${H.code(`int ${arr}[${size}]`)}은 0번, 1번 … ${size - 1}번, 모두 ${size}칸짜리 상자 줄이에요. ${size}번 칸은 없어서, 그 옆 남의 상자를 열어보는 셈이에요.`,
@@ -845,7 +900,7 @@
       const declLine = d.line + 1;
       const dt = c.text(d.line);
       out.push(ladder({
-        kind: 'uninit', type: 'Check', title: '값을 넣기 전에 사용', line: n, focus: [d.text],
+        verb: '점검', kind: 'uninit', type: 'Check', title: '값을 넣기 전에 사용', line: n, focus: [d.text],
         compiler: `warning: '${d.text}' is used uninitialized`,
         compilerNote: 'warning이라 실행은 되지만, 실행할 때마다 결과가 달라질 수 있어요.',
         h1: `<b>${n}번째 줄</b>을 보세요. 진짜 컴파일러라면 위와 같은 경고를 보여줄 거예요.`,
