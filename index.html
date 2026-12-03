@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>백지탈출 — 코드 읽는 감각 키우기</title>
+  <meta name="description" content="코딩을 처음 배우는 '백지' 초보자가 남의 코드를 읽고, 따라 쓰고, 고치면서 배우게 돕는 학습 웹앱">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='4' y='3' width='22' height='26' rx='3' fill='%23fffdf7' stroke='%231f2a44' stroke-width='2.4'/%3E%3Crect x='9' y='10' width='9' height='3' rx='1.5' fill='%232563eb'/%3E%3Crect x='9' y='16' width='13' height='3' rx='1.5' fill='%23f5c518'/%3E%3Crect x='9' y='22' width='6' height='3' rx='1.5' fill='%2322a35a'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+        <rect x="4" y="3" width="22" height="26" rx="3" fill="#fffdf7" stroke="#1f2a44" stroke-width="2.4"/>
+        <rect x="9" y="10" width="9" height="3" rx="1.5" fill="#2563eb"/>
+        <rect x="9" y="16" width="13" height="3" rx="1.5" fill="#f5c518"/>
+        <rect x="9" y="22" width="6" height="3" rx="1.5" fill="#22a35a"/>
+      </svg>
+      <div>
+        <h1>백지탈출</h1>
+        <p class="tagline">남의 코드를 읽고 · 따라 쓰고 · 고치면서 배우는 코딩 첫걸음</p>
+      </div>
+    </div>
+    <div class="controls">
+      <div class="seg" role="radiogroup" aria-label="언어 선택" id="langSeg"></div>
+      <label class="select-wrap">
+        <span class="sr-only">예제 코드 선택</span>
+        <select id="exampleSelect" aria-label="예제 코드 선택"></select>
+      </label>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- 왼쪽: 코드 입력 -->
+    <section class="panel panel-input" aria-labelledby="inputTitle">
+      <div class="panel-head">
+        <h2 id="inputTitle"><span class="step">1</span> 코드 넣기</h2>
+        <button type="button" class="btn-ghost" id="clearBtn">지우기</button>
+      </div>
+      <textarea id="codeInput" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"
+        aria-label="코드 입력창" placeholder="여기에 코드를 붙여넣거나 직접 써보세요.&#10;위의 '예제 불러오기'로 시작해도 좋아요!"></textarea>
+      <div class="panel-foot">
+        <span id="statusText">쓰는 즉시 오른쪽에서 분석돼요</span>
+        <span id="saveText" class="save-text"></span>
+      </div>
+    </section>
+
+    <!-- 오른쪽: 분석 결과 -->
+    <section class="panel panel-result" aria-labelledby="resultTitle">
+      <div class="panel-head">
+        <h2 id="resultTitle"><span class="step">2</span> 코드 읽기</h2>
+        <label class="switch">
+          <input type="checkbox" id="notesToggle" checked>
+          <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+          <span>비유 주석 보기</span>
+        </label>
+      </div>
+
+      <div class="tip" id="tipBar">
+        <span>💡 단어를 눌러보세요. <mark class="tip-mark">노란색</mark>은 마음대로 바꿔도 되는 이름이에요!</span>
+        <button type="button" class="tip-close" id="tipClose" aria-label="안내 닫기">×</button>
+      </div>
+
+      <div class="lang-banner" id="langBanner" role="status" hidden></div>
+
+      <div class="legend" id="legend" role="toolbar" aria-label="색 범례 — 누르면 그 종류만 진하게 보여요"></div>
+      <div class="focus-banner" id="focusBanner" hidden></div>
+
+      <div class="result-scroll" id="resultScroll">
+        <div class="code-view" id="codeView" aria-live="off"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 단어 설명 카드 -->
+  <div class="popover" id="popover" role="dialog" aria-modal="false" aria-label="단어 설명" tabindex="-1" hidden></div>
+  <!-- 짧은 알림 -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <!--
+    불러오는 순서가 중요해요:
+    공통 엔진(core → tokenizer → analyzer) → 언어 파일들 → 화면(app.js)
+    새 언어를 추가하려면 languages/ 에 파일을 만들고 아래에 한 줄만 추가하면 돼요.
+  -->
+  <script src="engine/core.js"></script>
+  <script src="engine/tokenizer.js"></script>
+  <script src="engine/analyzer.js"></script>
+  <script src="languages/python.js"></script>
+  <script src="languages/c.js"></script>
+  <!-- <script src="languages/csharp.js"></script>  ← C# 추가 예정 -->
+  <script src="app.js"></script>
+</body>
+</html>
