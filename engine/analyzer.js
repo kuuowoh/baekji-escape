@@ -49,7 +49,7 @@
       const lead = /^[ \t]*/.exec(text)[0];
       let indent = 0;
       for (const ch of lead) indent += ch === '\t' ? 4 : 1;
-      return { index: i, start, end, text, indent, notes: [], warns: [], hasCode: false, hasComment: false };
+      return { index: i, start, end, text, indent, notes: [], warns: [], warnInfo: [], hasCode: false, hasComment: false };
     });
     for (const t of sig) for (let l = t.line; l <= t.endLine; l++) lines[l].hasCode = true;
     for (const t of tokens) if (t.type === 'comment') lines[t.line].hasComment = true;
@@ -161,11 +161,13 @@
       cond(toks, mode) { return describeCond(X, toks, mode); },
 
       note(line, html) { if (lines[line]) lines[line].notes.push(html); },
-      warn(line, html, key) {
+      /** code: 경고 종류 (힌트 디버깅이 다시 써요), meta: 고친 모습을 만들 때 필요한 정보 */
+      warn(line, html, key, code, meta) {
         const k = key || line + ':' + html;
         if (X.warnKeys.has(k) || !lines[line]) return;
         X.warnKeys.add(k);
         lines[line].warns.push(html);
+        lines[line].warnInfo.push({ code: code || 'other', html, meta: meta || {}, line });
       },
       nameInfo(text) { return X.names.get(text) || null; },
       nameKey,
@@ -393,28 +395,28 @@
         // 언어를 잘못 고른 상태면 #, $ 같은 평범한 기호 경고는 생략 (배너가 먼저 알려줘요)
         if (X.wrongLang && /^[\x21-\x7e]$/.test(t.text)) continue;
         t.warn = true;
-        X.warn(t.line, unknownMessage(t.text[0]), 'unknown:' + t.line + ':' + t.text[0]);
+        X.warn(t.line, unknownMessage(t.text[0]), 'unknown:' + t.line + ':' + t.text[0], 'unknown-char', { ch: t.text[0] });
       } else if (t.type === 'string' && t.unterminated) {
         if (t.fPiece && t !== lastPiece(X, t)) continue; // f-문자열은 마지막 조각에서 한 번만
         t.warn = true;
-        X.warn(t.line, '따옴표가 닫히지 않았어요. 글자(문자열)를 시작한 따옴표와 같은 따옴표로 끝났는지 확인해 보세요.', 'unterm:' + t.line);
+        X.warn(t.line, '따옴표가 닫히지 않았어요. 글자(문자열)를 시작한 따옴표와 같은 따옴표로 끝났는지 확인해 보세요.', 'unterm:' + t.line, 'unterminated', { quote: t.quote });
       } else if (t.type === 'comment' && t.unterminated) {
         t.warn = true;
-        X.warn(t.line, '여러 줄 메모가 시작됐는데 끝나는 표시가 없어요. 메모를 닫는 기호가 있는지 확인해 보세요.');
+        X.warn(t.line, '여러 줄 메모가 시작됐는데 끝나는 표시가 없어요. 메모를 닫는 기호가 있는지 확인해 보세요.', undefined, 'unterminated-comment');
       }
     }
     for (const st of X.stmts) {
       if (!st.unclosedBreak) continue;
       st.toks.forEach((t) => { if (t.bad === 'unclosed-split') t.warn = true; });
-      X.warn(st.lastLine, '괄호를 연 채로 줄이 끝난 것 같아요. 다음 줄이 새 문장처럼 보여서 따로 읽었어요. 이 줄에서 연 괄호를 닫았는지 확인해 보세요.', 'split:' + st.index);
+      X.warn(st.lastLine, '괄호를 연 채로 줄이 끝난 것 같아요. 다음 줄이 새 문장처럼 보여서 따로 읽었어요. 이 줄에서 연 괄호를 닫았는지 확인해 보세요.', 'split:' + st.index, 'split-unclosed');
     }
     for (const t of X.sig) {
       if (t.bad === 'unclosed') {
         t.warn = true;
-        X.warn(t.line, `여는 괄호 <b>${esc(t.text)}</b>의 짝(닫는 괄호)이 안 보여요. 괄호를 연 만큼 닫았는지 세어 보세요.`, 'br:' + t.line + t.text);
+        X.warn(t.line, `여는 괄호 <b>${esc(t.text)}</b>의 짝(닫는 괄호)이 안 보여요. 괄호를 연 만큼 닫았는지 세어 보세요.`, 'br:' + t.line + t.text, 'bracket-unclosed', { ch: t.text });
       } else if (t.bad === 'extra-close' || t.badMix) {
         t.warn = true;
-        X.warn(t.line, `닫는 괄호 <b>${esc(t.text)}</b>의 짝이 맞지 않아요. 앞에서 어떤 괄호를 열었는지 확인해 보세요.`, 'br:' + t.line + t.text);
+        X.warn(t.line, `닫는 괄호 <b>${esc(t.text)}</b>의 짝이 맞지 않아요. 앞에서 어떤 괄호를 열었는지 확인해 보세요.`, 'br:' + t.line + t.text, 'bracket-extra', { ch: t.text });
       }
     }
 
@@ -431,7 +433,7 @@
         }
         if (best) {
           e.toks.forEach((t) => { t.warn = true; });
-          X.warn(e.first.line, `${X.nj(e.name, '은/는')} 이 코드 어디에서도 이름표를 붙인 적이 없는데, 미리 만들어진 단어와 철자가 비슷해요. 한 글자씩 철자를 확인해 보세요.`, 'typo:' + e.name);
+          X.warn(e.first.line, `${X.nj(e.name, '은/는')} 이 코드 어디에서도 이름표를 붙인 적이 없는데, 미리 만들어진 단어와 철자가 비슷해요. 한 글자씩 철자를 확인해 보세요.`, 'typo:' + e.name, 'typo', { name: e.name, word: best.w });
         }
       }
     }

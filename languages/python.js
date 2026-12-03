@@ -900,11 +900,11 @@
       if (prevOpened) {
         if (st.indent > top) indentStack.push(st.indent);
       } else if (st.indent > top) {
-        X.warn(st.firstLine, '이 줄만 갑자기 안쪽으로 들어가 있어요. 위 줄과 같은 위치에서 시작해야 하는지 확인해 보세요. (파이썬은 들여쓰기로 "어디에 속한 줄인지"를 구분해요)');
+        X.warn(st.firstLine, '이 줄만 갑자기 안쪽으로 들어가 있어요. 위 줄과 같은 위치에서 시작해야 하는지 확인해 보세요. (파이썬은 들여쓰기로 "어디에 속한 줄인지"를 구분해요)', undefined, 'indent-unexpected');
       } else if (st.indent < top) {
         while (indentStack.length > 1 && indentStack[indentStack.length - 1] > st.indent) indentStack.pop();
         if (indentStack[indentStack.length - 1] !== st.indent) {
-          X.warn(st.firstLine, '이 줄의 들여쓰기 위치가 위쪽 줄들과 딱 맞지 않아요. 스페이스 개수를 세어 보세요.');
+          X.warn(st.firstLine, '이 줄의 들여쓰기 위치가 위쪽 줄들과 딱 맞지 않아요. 스페이스 개수를 세어 보세요.', undefined, 'indent-mismatch');
         }
       }
 
@@ -913,18 +913,18 @@
       const opens = isBlock && isO(last, ':');
       const noColon = isBlock && !t.some((x) => isO(x, ':') && x.depth === f.depth);
       if (noColon) {
-        X.warn(st.lastLine, `${H.syn(f.text)} 줄 끝에 콜론(:)이 빠진 것 같아요. 콜론은 "여기부터 아래 들여쓴 줄이 이 문장에 속해요"라는 표시예요.`);
+        X.warn(st.lastLine, `${H.syn(f.text)} 줄 끝에 콜론(:)이 빠진 것 같아요. 콜론은 "여기부터 아래 들여쓴 줄이 이 문장에 속해요"라는 표시예요.`, undefined, 'colon', { kw: f.text });
       }
       if (opens) {
-        if (!nextSt) X.warn(st.firstLine, '콜론(:) 다음에 실행할 줄이 없어요. 이 문장에 속한 줄을 아래에 들여써서 적어 주세요.');
-        else if (nextSt.indent <= st.indent) X.warn(st.firstLine, '이 줄이 콜론(:)으로 끝났는데, 다음 줄이 안쪽으로 들여쓰기 되어 있지 않아요. 이 문장에 속한 줄은 한 단계 안쪽(보통 스페이스 4칸)으로 들어가야 해요.');
+        if (!nextSt) X.warn(st.firstLine, '콜론(:) 다음에 실행할 줄이 없어요. 이 문장에 속한 줄을 아래에 들여써서 적어 주세요.', undefined, 'indent-missing');
+        else if (nextSt.indent <= st.indent) X.warn(st.firstLine, '이 줄이 콜론(:)으로 끝났는데, 다음 줄이 안쪽으로 들여쓰기 되어 있지 않아요. 이 문장에 속한 줄은 한 단계 안쪽(보통 스페이스 4칸)으로 들어가야 해요.', undefined, 'indent-missing');
       }
       prevOpened = opens || noColon;
 
       // (3) 조건 안에 = 하나
       if (isW(f, 'if', 'elif', 'while')) {
         const bad = t.find((x) => isO(x, '=') && x.depth === f.depth);
-        if (bad) X.warn(st.firstLine, '조건 안에 <b>=</b>가 하나만 있어요. "상자에 넣기"와 "같은지 비교하기"는 다른 기호예요. 어느 쪽을 쓰려던 건지 확인해 보세요.');
+        if (bad) X.warn(st.firstLine, '조건 안에 <b>=</b>가 하나만 있어요. "상자에 넣기"와 "같은지 비교하기"는 다른 기호예요. 어느 쪽을 쓰려던 건지 확인해 보세요.', undefined, 'assign-in-cond');
       }
 
       // (4) while True 인데 비상구가 없음
@@ -934,17 +934,17 @@
           const g = stmts[j].toks;
           if (g.some((x) => isW(x, 'break', 'return') || (x.text === 'exit' && x.cat === 'tool'))) { hasExit = true; break; }
         }
-        if (!hasExit) X.warn(st.firstLine, '이 무한 반복 안에 비상구(break)가 안 보여요. 끝나는 길이 없으면 프로그램이 영원히 멈추지 않아요.');
+        if (!hasExit) X.warn(st.firstLine, '이 무한 반복 안에 비상구(break)가 안 보여요. 끝나는 길이 없으면 프로그램이 영원히 멈추지 않아요.', undefined, 'infinite-while');
       }
 
       // (5) 다른 언어 습관
       t.forEach((x) => {
-        if (isO(x, '++', '--')) X.warn(x.line, `파이썬에는 <b>${x.text}</b> 기호가 없어요. 1을 더하거나 빼는 파이썬다운 방법을 찾아보세요.`, 'pp:' + x.line);
-        if (isO(x, '&&', '||')) X.warn(x.line, `파이썬에서는 <b>${x.text}</b> 대신 "그리고/또는"을 영어 단어로 써요.`, 'logic:' + x.line);
+        if (isO(x, '++', '--')) X.warn(x.line, `파이썬에는 <b>${x.text}</b> 기호가 없어요. 1을 더하거나 빼는 파이썬다운 방법을 찾아보세요.`, 'pp:' + x.line, 'pp', { op: x.text });
+        if (isO(x, '&&', '||')) X.warn(x.line, `파이썬에서는 <b>${x.text}</b> 대신 "그리고/또는"을 영어 단어로 써요.`, 'logic:' + x.line, 'logic-op', { op: x.text });
       });
-      if (isO(f, '//')) X.warn(st.firstLine, '파이썬에서 메모(주석)는 // 가 아니라 다른 기호로 시작해요. 이 줄을 메모로 쓰려던 건지 확인해 보세요.');
+      if (isO(f, '//')) X.warn(st.firstLine, '파이썬에서 메모(주석)는 // 가 아니라 다른 기호로 시작해요. 이 줄을 메모로 쓰려던 건지 확인해 보세요.', undefined, 'slash-comment');
       if (isW(f, 'print') && f.cat === 'tool' && t[1] && !isO(t[1], '(')) {
-        X.warn(st.firstLine, '파이썬 3에서는 print 뒤에 괄호 ( )가 꼭 있어야 해요.');
+        X.warn(st.firstLine, '파이썬 3에서는 print 뒤에 괄호 ( )가 꼭 있어야 해요.', undefined, 'print-paren');
       }
     });
 
@@ -952,11 +952,11 @@
     for (const t of X.sig) {
       if (t.shadow) {
         t.warn = true;
-        X.warn(t.line, `${X.nj(t.text, '은/는')} 이미 있는 도구 이름이에요. 덮어쓰면 원래 ${H.tool(t.text)} 기능을 못 써요. 다른 이름을 지어보세요.`, 'shadow:' + t.text);
+        X.warn(t.line, `${X.nj(t.text, '은/는')} 이미 있는 도구 이름이에요. 덮어쓰면 원래 ${H.tool(t.text)} 기능을 못 써요. 다른 이름을 지어보세요.`, 'shadow:' + t.text, 'shadow', { name: t.text });
       }
       if (t.missingImport) {
         t.warn = true;
-        X.warn(t.line, `${H.tool(t.text)} 공구함을 쓰려면 먼저 가져와야(import) 해요. 맨 위에서 가져왔는지 확인해 보세요.`, 'imp:' + t.text);
+        X.warn(t.line, `${H.tool(t.text)} 공구함을 쓰려면 먼저 가져와야(import) 해요. 맨 위에서 가져왔는지 확인해 보세요.`, 'imp:' + t.text, 'missing-import', { name: t.text });
       }
     }
   }

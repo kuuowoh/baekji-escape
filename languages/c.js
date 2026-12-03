@@ -796,7 +796,7 @@
       const typedefOrStruct = isW(f, 'struct', 'typedef', 'enum', 'union') && nextIsBrace;
       if (!okEnd && !control && !funcHeader && !contOp && !nextIsBrace && !inList && !broken && !typedefOrStruct) {
         last.warn = true;
-        X.warn(st.lastLine, '이 줄 끝에 세미콜론(;)이 빠진 것 같아요. C는 문장마다 끝에 ; 를 찍어서 "여기서 문장 끝!"이라고 알려줘야 해요.');
+        X.warn(st.lastLine, '이 줄 끝에 세미콜론(;)이 빠진 것 같아요. C는 문장마다 끝에 ; 를 찍어서 "여기서 문장 끝!"이라고 알려줘야 해요.', undefined, 'semicolon');
       }
 
       // (2) for(...); while(...); if(...);
@@ -805,13 +805,13 @@
         const pv = X.prev(f);
         const doWhile = isW(f, 'while') && (s > 0 || (isO(pv, '}') && pv.match && isW(X.prev(pv.match), 'do')));
         if (isO(after, ';') && !doWhile) {
-          X.warn(st.firstLine, `${H.syn(f.text)}( … ) 바로 뒤에 ; 가 붙어 있어요. 이러면 ${f.text === 'if' ? '조건과 상관없이 아래 줄이 실행돼요' : '반복할 내용이 텅 비어버려요'}. 의도한 건지 확인해 보세요.`);
+          X.warn(st.firstLine, `${H.syn(f.text)}( … ) 바로 뒤에 ; 가 붙어 있어요. 이러면 ${f.text === 'if' ? '조건과 상관없이 아래 줄이 실행돼요' : '반복할 내용이 텅 비어버려요'}. 의도한 건지 확인해 보세요.`, undefined, 'ctrl-semicolon', { kw: f.text });
         }
         // (3) 조건 안에 = 하나
         if (!isW(f, 'for')) {
           const open = core[1];
           const bad = X.sig.slice(open.k + 1, open.match.k).find((x) => isO(x, '=') && x.depth === open.depth + 1);
-          if (bad) X.warn(st.firstLine, '조건 괄호 안에 <b>=</b>가 하나만 있어요. "상자에 넣기"와 "같은지 비교하기"는 다른 기호예요. 어느 쪽을 쓰려던 건지 확인해 보세요.');
+          if (bad) X.warn(st.firstLine, '조건 괄호 안에 <b>=</b>가 하나만 있어요. "상자에 넣기"와 "같은지 비교하기"는 다른 기호예요. 어느 쪽을 쓰려던 건지 확인해 보세요.', undefined, 'assign-in-cond');
         }
       }
     });
@@ -825,7 +825,7 @@
       const phs = (fmt[0].text.match(PH_RE) || []).filter((p) => p !== '%%');
       const vals = args.slice(1).filter((a) => a.length);
       if (phs.length !== vals.length) {
-        X.warn(t.line, `${H.tool(t.text)}의 빈칸(${phs.length ? phs.map((p) => H.val(p)).join(' ') : '없음'})은 ${phs.length}개인데, 뒤에 넣은 값은 ${vals.length}개예요. 빈칸 수와 값 수를 맞춰 보세요.`, 'cnt:' + t.i);
+        X.warn(t.line, `${H.tool(t.text)}의 빈칸(${phs.length ? phs.map((p) => H.val(p)).join(' ') : '없음'})은 ${phs.length}개인데, 뒤에 넣은 값은 ${vals.length}개예요. 빈칸 수와 값 수를 맞춰 보세요.`, 'cnt:' + t.i, 'printf-count', { fn: t.text, phs: phs.length, vals: vals.length });
       }
       if (t.text === 'scanf') {
         phs.forEach((p, i) => {
@@ -836,7 +836,7 @@
             const info = X.nameInfo(a[0].text);
             if (info && (info.isArray || info.isPointer)) return;
           }
-          X.warn(t.line, `${H.tool('scanf')}로 ${X.fragOf(a)} 상자에 값을 넣으려면 상자의 <b>주소</b>를 알려줘야 해요. 이름 앞에 주소 표시(&)가 빠진 것 같아요.`, 'amp:' + t.i + ':' + i);
+          X.warn(t.line, `${H.tool('scanf')}로 ${X.fragOf(a)} 상자에 값을 넣으려면 상자의 <b>주소</b>를 알려줘야 해요. 이름 앞에 주소 표시(&)가 빠진 것 같아요.`, 'amp:' + t.i + ':' + i, 'scanf-amp', { arg: X.textOf(a) });
         });
       }
     }
@@ -846,11 +846,11 @@
     for (const t of X.sig) {
       if (t.type === 'ident' && t.cat === 'name' && /[^\x00-\x7f]/.test(t.text)) {
         t.warn = true;
-        X.warn(t.line, `C에서는 이름에 한글을 쓸 수 없어요. ${H.name(t.text)} 이름을 영어, 숫자, _ 로만 지어 보세요.`, 'ko:' + t.text);
+        X.warn(t.line, `C에서는 이름에 한글을 쓸 수 없어요. ${H.name(t.text)} 이름을 영어, 숫자, _ 로만 지어 보세요.`, 'ko:' + t.text, 'korean-name', { name: t.text });
       }
       if (t.shadow) {
         t.warn = true;
-        X.warn(t.line, `${X.nj(t.text, '은/는')} 이미 있는 도구 이름이에요. 이 이름으로 상자를 만들면 원래 ${H.tool(t.text)} 기능을 못 써요. 다른 이름을 지어보세요.`, 'shadow:' + t.text);
+        X.warn(t.line, `${X.nj(t.text, '은/는')} 이미 있는 도구 이름이에요. 이 이름으로 상자를 만들면 원래 ${H.tool(t.text)} 기능을 못 써요. 다른 이름을 지어보세요.`, 'shadow:' + t.text, 'shadow', { name: t.text });
       }
       if (t.cat === 'tool' && t.role === 'std' && TOOLS[t.text] && TOOLS[t.text].header && !TOOLS[t.text].type) {
         const hd = TOOLS[t.text].header;
@@ -859,7 +859,7 @@
           t.missingInclude = hd;
           if (!warnedHeader.has(hd)) {
             warnedHeader.add(hd);
-            X.warn(t.line, `${H.tool(t.text)} 도구를 쓰려면 먼저 ${H.tool(hd)} 공구함을 가져와야(#include) 해요. 맨 위에서 가져왔는지 확인해 보세요.`);
+            X.warn(t.line, `${H.tool(t.text)} 도구를 쓰려면 먼저 ${H.tool(hd)} 공구함을 가져와야(#include) 해요. 맨 위에서 가져왔는지 확인해 보세요.`, undefined, 'missing-include', { header: hd, fn: t.text });
           }
         }
       }

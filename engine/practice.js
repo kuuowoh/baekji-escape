@@ -6,6 +6,8 @@
  *   typingTarget(mat)            ① 따라 쓰기 목표 글자 + 글자마다 종류(색)
  *   pickBlanks(mat, level, seed) ② 빈칸으로 만들 토큰 고르기
  *   makeMissions(mat)            ③ 바꿔 쓰기 미션 카드 만들기
+ *   cleanInput(text)             전각 글자·안 보이는 글자 정리 (+ 어디를 고쳤는지)
+ *   fixIssues(fixes)             정리한 글자가 있던 줄마다 지적 1개씩
  *   userTokens(text, lang)       사용자가 쓴 코드를 토큰으로
  *   grade(groups, lang, mode)    ③④ 채점: 토큰 정렬 비교 + 이름 1:1 매핑 검사
  *   indentIssues(mat, userRes)   ③ Python 들여쓰기 비교
@@ -198,6 +200,58 @@
     return text.length > 30 ? null : text;
   }
 
+  /* ---------- 사용자 입력 정리: 전각 글자 · 안 보이는 글자 ---------- */
+  // 폭 0 글자(눈에 안 보임): 지워요
+  const ZERO_WIDTH = /[\u200B\u200C\u200D\u2060\uFEFF]/;
+  /** 한 글자가 '고쳐야 하는 글자'면 { to: 바꿀 글자, kind } 를, 아니면 null */
+  function cleanChar(ch) {
+    const c = ch.charCodeAt(0);
+    if (c >= 0xff01 && c <= 0xff5e) return { to: String.fromCharCode(c - 0xfee0), kind: 'fullwidth' }; // ＃ → #
+    if (c === 0x3000) return { to: ' ', kind: 'fullspace' };   // 전각 공백
+    if (c === 0x00a0) return { to: ' ', kind: 'invisible' };   // 줄바꿈 없는 공백(웹에서 복사)
+    if (ZERO_WIDTH.test(ch)) return { to: '', kind: 'invisible' };
+    return null;
+  }
+  /**
+   * 채점 전에 사용자 입력을 정리해요.
+   * 결과: { text: 정리된 글자, fixes: [{ kind, ch, to, line }] }  (line: 0부터 센 줄 번호)
+   */
+  function cleanInput(text) {
+    let out = '';
+    let line = 0;
+    const fixes = [];
+    for (const ch of String(text)) {
+      if (ch === '\n') line++;
+      const f = cleanChar(ch);
+      if (!f) { out += ch; continue; }
+      fixes.push({ kind: f.kind, ch, to: f.to, line });
+      out += f.to;
+    }
+    return { text: out, fixes };
+  }
+  /** 고친 글자 안내 문장 (한 글자 기준) */
+  function fixMessage(f) {
+    if (f.kind === 'fullwidth') {
+      return `<b>${esc(f.ch)}</b>는 한글 자판의 전각 글자예요. 컴퓨터는 <b>${esc(f.to)}</b> 와 다른 글자로 봐요. 한/영 키로 영문 상태에서 다시 쳐보세요.`;
+    }
+    if (f.kind === 'fullspace') {
+      return '전각 공백(한글 자판의 넓은 띄어쓰기)이 있어요. 컴퓨터는 일반 띄어쓰기와 다른 글자로 봐요. 한/영 키로 영문 상태에서 다시 쳐보세요.';
+    }
+    return '눈에 안 보이는 글자가 섞여 있어요. 복사해온 글자일 수 있어요. 이 줄을 지우고 직접 다시 쳐보세요.';
+  }
+  /** 정리한 글자가 있던 줄마다 지적을 딱 1개씩 (줄 번호에 baseLine 을 더해요) */
+  function fixIssues(fixes, baseLine) {
+    // 한 줄에 여러 종류가 섞여 있으면 전각 글자 안내를 먼저 (가장 고치기 쉬운 원인이라서)
+    const RANK = { fullwidth: 0, fullspace: 1, invisible: 2 };
+    const best = new Map();
+    for (const f of fixes) {
+      const cur = best.get(f.line);
+      if (!cur || RANK[f.kind] < RANK[cur.kind]) best.set(f.line, f);
+    }
+    return [...best.values()].sort((a, b) => a.line - b.line)
+      .map((f) => ({ kind: 'cleaned', line: f.line + (baseLine || 0), cat: 'sym', html: '⌨️ ' + fixMessage(f) }));
+  }
+
   /* ---------- 사용자 코드 → 토큰 ---------- */
   function userTokens(text, lang) {
     const res = B.analyze(text, lang);
@@ -249,7 +303,8 @@
   function slotMatch(o, u, mode) {
     const sc = slotCat(o);
     if (sc === 'name' && o.type === 'ident') return u.type === 'ident' && (mode === 'exact' ? o.text === u.text : true);
-    if (o.type === 'string') return u.type === 'string' && (mode === 'exact' ? o.text === u.text : true);
+    // C 에선 'A'(글자 하나 char) 와 "A"(문자열) 가 다른 종류예요. (Python 은 둘 다 문자열이라 o.char 가 없어요)
+    if (o.type === 'string') return u.type === 'string' && !!o.char === !!u.char && (mode === 'exact' ? o.text === u.text : true);
     if (o.type === 'number') return u.type === 'number' && (mode === 'rewrite' ? true : o.text === u.text);
     if (o.type === 'directive') return u.type === 'directive' && u.word === o.word;
     if (o.type === 'header') return u.type === 'header' && u.text.replace(/\s/g, '') === o.text.replace(/\s/g, '');
@@ -266,6 +321,12 @@
     const { o, u } = op;
     if (op.op === 'sub') {
       const sc = slotCat(o);
+      if (o.type === 'string' && u.type === 'string' && !!o.char !== !!u.char) {
+        const html = o.char
+          ? `🟩 ${H.chip('value', shown(o))}는 작은따옴표 <b>글자(char)</b> 자리예요. C에선 큰따옴표 ${H.code(shown(u))}는 문자열이라 다른 종류예요.`
+          : `🟩 ${H.chip('value', shown(o))}는 큰따옴표 <b>문자열</b> 자리예요. C에선 작은따옴표 ${H.code(shown(u))}는 글자 하나(char)라 다른 종류예요.`;
+        return { kind: 'wrong', o, u, cat: 'value', html };
+      }
       const where = sc === 'name' ? `🟨 이름 자리(${H.chip('name', shown(o))})` : sc === 'value' ? `🟩 값 ${H.chip('value', shown(o))} 자리` : `${ICON[sc]} ${H.chip(sc, shown(o))} 자리`;
       return { kind: 'wrong', o, u, cat: sc, html: `${where}에 ${H.code(shown(u))}${josa(shown(u), '이라고/라고')} 썼어요.` };
     }
@@ -372,5 +433,5 @@
     return [];
   }
 
-  B.practice = { material, typingTarget, pickBlanks, makeMissions, userTokens, align, slotMatch, grade, indentIssues, slotCat, hashStr, ICON, LABEL };
+  B.practice = { material, typingTarget, pickBlanks, makeMissions, cleanInput, cleanChar, fixMessage, fixIssues, userTokens, align, slotMatch, grade, indentIssues, slotCat, hashStr, ICON, LABEL };
 })(typeof window !== 'undefined' ? window : globalThis);

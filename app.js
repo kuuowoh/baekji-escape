@@ -27,6 +27,7 @@
     modeTabs: $('#modeTabs'),
     readView: $('#readView'),
     practiceView: $('#practiceView'),
+    debugView: $('#debugView'),
     legend: $('#legend'),
     focusBanner: $('#focusBanner'),
     scroll: $('#resultScroll'),
@@ -77,7 +78,7 @@
     popTokIndex: null,
     saveOk: true,
     dismissedGuess: null, // '그대로 볼게요'를 누른 조합 (예: 'python>c')
-    mode: 'read',         // 'read' 코드 읽기 / 'practice' 필사 연습
+    mode: 'read',         // 'read' 코드 읽기 / 'practice' 필사 연습 / 'debug' 힌트 디버깅
   };
 
   function loadStore() {
@@ -110,7 +111,7 @@
     state.notes = saved.notes !== false;
     state.tipHidden = !!saved.tipHidden;
     state.langId = B.languages[saved.lang] ? saved.lang : B.languageOrder[0];
-    state.mode = saved.mode === 'practice' ? 'practice' : 'read';
+    state.mode = ['practice', 'debug'].includes(saved.mode) ? saved.mode : 'read';
 
     buildLangButtons();
     setMode(state.mode, true);
@@ -160,7 +161,9 @@
     el.modeTabs.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.mode === mode)));
     el.readView.hidden = mode !== 'read';
     el.practiceView.hidden = mode !== 'practice';
+    el.debugView.hidden = mode !== 'debug';
     closePopover();
+    if (mode !== 'read') hideToast(); // 필사·디버깅 화면의 안내 칸을 가리지 않게
     if (!quiet) saveStore();
     document.dispatchEvent(new CustomEvent('baekji:mode', { detail: { mode } }));
   }
@@ -570,6 +573,10 @@
 
   /* ---------- 알림 ---------- */
   let toastTimer = null;
+  function hideToast() {
+    clearTimeout(toastTimer);
+    el.toast.hidden = true;
+  }
   function toast(text, action) {
     clearTimeout(toastTimer);
     el.toast.innerHTML = `<span>${esc(text)}</span>` + (action ? `<button type="button" data-toast-action>${esc(action.label)}</button>` : '');
@@ -623,7 +630,9 @@
       closePopover();
       el.example.value = '';
       el.scroll.scrollTop = 0;
-      if (before.trim() && before !== ex.code) {
+      if (state.mode !== 'read') {
+        hideToast(); // 필사·디버깅 화면은 새 재료로 바로 바뀌어서 따로 알리지 않아요
+      } else if (before.trim() && before !== ex.code) {
         toast(`'${ex.title}' 예제를 불러왔어요.`, { label: '되돌리기', run: () => setCode(before) });
       } else {
         toast(`'${ex.title}' 예제를 불러왔어요.`);
@@ -732,6 +741,8 @@
     getMode: () => state.mode,
     setMode: (m) => setMode(m),
     switchLanguage: (id) => switchLanguage(id, false, true),
+    /** 다른 화면(힌트 디버깅 편집기 등)에서 코드를 고쳤을 때 입력창과 맞춰요 */
+    setCode: (src) => { if (el.input.value !== src) setCode(src); },
     toast: (text, action) => toast(text, action),
   };
 

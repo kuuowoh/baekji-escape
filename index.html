@@ -22,10 +22,11 @@
         <p class="tagline">남의 코드를 읽고 · 따라 쓰고 · 고치면서 배우는 코딩 첫걸음</p>
       </div>
     </div>
-    <!-- 모드 탭: 나중에 [🧩 힌트 디버깅] 탭을 여기에 한 줄 추가하면 돼요 -->
+    <!-- 모드 탭: 코드 읽기 / 필사 연습 / 힌트 디버깅 -->
     <nav class="mode-tabs" role="tablist" aria-label="모드 선택" id="modeTabs">
       <button type="button" role="tab" data-mode="read" aria-selected="true" aria-controls="readView">📖 코드 읽기</button>
       <button type="button" role="tab" data-mode="practice" aria-selected="false" aria-controls="practiceView">✍️ 필사 연습</button>
+      <button type="button" role="tab" data-mode="debug" aria-selected="false" aria-controls="debugView">🧩 힌트 디버깅</button>
     </nav>
     <div class="controls">
       <div class="seg" role="radiogroup" aria-label="언어 선택" id="langSeg"></div>
@@ -81,6 +82,9 @@
   <!-- 필사 연습 화면 (practice-ui.js 가 채워요) -->
   <main class="practice-view" id="practiceView" role="tabpanel" aria-label="필사 연습" hidden></main>
 
+  <!-- 힌트 디버깅 화면 (debug-ui.js 가 채워요) -->
+  <main class="practice-view debug-view" id="debugView" role="tabpanel" aria-label="힌트 디버깅" hidden></main>
+
   <!-- 단어 설명 카드 -->
   <div class="popover" id="popover" role="dialog" aria-modal="false" aria-label="단어 설명" tabindex="-1" hidden></div>
   <!-- 짧은 알림 -->
@@ -88,17 +92,23 @@
 
   <!--
     불러오는 순서가 중요해요:
-    공통 엔진(core → tokenizer → analyzer → practice) → 언어 파일들 → 화면(app.js → practice-ui.js)
+    공통 엔진(core → tokenizer → analyzer → practice → debug) → 실행기(runner) → 언어 파일들
+    → 화면(app.js → practice-ui.js → debug-ui.js)
+    runner/py-worker.js 는 Worker 로도 쓰이고, file:// 로 열었을 때를 대비해 여기서도 불러와요.
     새 언어를 추가하려면 languages/ 에 파일을 만들고 아래에 한 줄만 추가하면 돼요.
   -->
   <script src="engine/core.js"></script>
   <script src="engine/tokenizer.js"></script>
   <script src="engine/analyzer.js"></script>
   <script src="engine/practice.js"></script>
+  <script src="engine/debug.js"></script>
+  <script src="runner/py-worker.js"></script>
+  <script src="runner/py-runner.js"></script>
   <script src="languages/python.js"></script>
   <script src="languages/c.js"></script>
   <!-- <script src="languages/csharp.js"></script>  ← C# 추가 예정 -->
   <script src="app.js"></script>
   <script src="practice-ui.js"></script>
+  <script src="debug-ui.js"></script>
 </body>
 </html>

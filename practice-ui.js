@@ -185,8 +185,12 @@
           : '<br>줄 앞의 점(·)은 들여쓰기 칸이에요. (Tab 키 = 스페이스 4칸)'}</div>
       <div class="ty-layout">
         <div class="ty-main">
-          <div class="ty-wrap"><pre class="ty-ghost" aria-hidden="true"></pre><textarea class="ty-input" aria-label="따라 쓰기 입력창 — 원본을 보고 똑같이 쳐보세요"
-            spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off"></textarea></div>
+          <div class="ty-box">
+            <div class="ty-gutter" aria-hidden="true" title="원본 코드의 줄 번호"></div>
+            <div class="ty-wrap"><pre class="ty-ghost" aria-hidden="true"></pre><textarea class="ty-input" aria-label="따라 쓰기 입력창 — 원본을 보고 똑같이 쳐보세요"
+              spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off"></textarea></div>
+          </div>
+          <p class="pr-small ty-note">왼쪽 숫자는 <b>원본 코드의 줄 번호</b>예요. 메모 줄과 빈 줄은 빼고 따라 써요.</p>
           <div class="ty-msg" role="status" aria-live="polite"></div>
         </div>
         <aside class="ty-side">
@@ -198,6 +202,7 @@
 
     const wrap = host.querySelector('.ty-wrap');
     const ghost = host.querySelector('.ty-ghost');
+    const gutter = host.querySelector('.ty-gutter');
     const ta = host.querySelector('.ty-input');
     const msgEl = host.querySelector('.ty-msg');
     const nowEl = host.querySelector('.ty-now');
@@ -244,6 +249,10 @@
         out.push(`<div class="tl">${typed[i] ? `<span class="ty-bad">${esc(typed[i])}</span>` : ' '}</div>`);
       }
       ghost.innerHTML = out.join('');
+      // 왼쪽 줄 번호 = 원본 기준
+      const nums = target.map((tl, i) => `<div class="gl${i === st.curLine ? ' cur' : ''}">${tl.no}</div>`);
+      for (let i = target.length; i < typed.length; i++) nums.push('<div class="gl"> </div>');
+      gutter.innerHTML = nums.join('');
       ta.style.width = Math.max(ghost.offsetWidth, wrap.clientWidth) + 'px';
       ta.style.height = ghost.offsetHeight + 'px';
     }
@@ -265,7 +274,11 @@
           } else continue;
           const key = `${i}:${c}:${cat === 'extra' ? 'x' : ''}`;
           if (!st.wrong.has(key)) { st.wrong.add(key); st.mistakes[cat] = (st.mistakes[cat] || 0) + 1; }
-          if (i === st.curLine && !here) here = { cat, word: tl && c < tl.text.length ? tl.words[c] : '', expect: tl && c < tl.text.length ? tl.text[c] : '' };
+          if (i === st.curLine && !here) {
+            const expect = tl && c < tl.text.length ? tl.text[c] : '';
+            const f = P.cleanChar(ch); // 정답 글자의 전각 버전(＃)이거나 안 보이는 글자면 따로 안내
+            here = { cat, word: tl && c < tl.text.length ? tl.words[c] : '', expect, fix: f && (f.to === expect || f.kind !== 'fullwidth') ? Object.assign({ ch }, f) : null };
+          }
         }
       });
       st.correct = correct;
@@ -282,6 +295,11 @@
       }
       const wordTag = w.word && w.word.trim() ? `<b class="c-${w.cat === 'sym' ? 'op' : w.cat}">${esc(w.word.length > 20 ? w.word.slice(0, 18) + '…' : w.word)}</b>` : '';
       const word = wordTag ? wordTag + ' ' : '';
+      if (w.fix) {
+        msgEl.className = 'ty-msg bad';
+        msgEl.innerHTML = '⌨️ ' + P.fixMessage(w.fix);
+        return;
+      }
       const want = w.expect && w.expect !== ' ' ? ` (이 자리 글자: <b>${esc(w.expect)}</b>)` : '';
       const M = {
         syntax: `🟦 ${word}자리예요. 여기는 <b>외워야 하는 자리</b>라 철자를 똑같이 써야 해요.${want}`,
@@ -302,7 +320,7 @@
     function showNow() {
       const tl = target[Math.min(st.curLine, target.length - 1)];
       const L = ps.mat.lines.find((x) => x.idx === tl.idx);
-      nowEl.innerHTML = `<div class="ty-now-head">✏️ 지금 쓰는 줄 · ${tl.no}번째 줄</div>` +
+      nowEl.innerHTML = `<div class="ty-now-head">✏️ 지금 쓰는 줄 · ${tl.no}번째 줄 <small>(원본 기준)</small></div>` +
         (notesHtml(L) || '<p class="pr-small">이 줄은 따로 설명할 게 없어요. (괄호를 닫거나 묶음을 끝내는 줄 등)</p>');
     }
     function showStats() {
@@ -625,10 +643,12 @@
     fit();
 
     function gradeNow() {
-      const userText = ta.value;
+      // 전각 ＃, 안 보이는 글자 등은 먼저 정리하고 채점해요 (고친 줄마다 지적 1개)
+      const cleaned = P.cleanInput(ta.value);
+      const userText = cleaned.text;
       const u = P.userTokens(userText, lang);
       const g = P.grade([{ orig: ps.mat.sig, user: u.toks }], lang, 'rewrite');
-      const issues = g.issues.concat(P.indentIssues(ps.mat, u.res));
+      const issues = P.fixIssues(cleaned.fixes).concat(g.issues, P.indentIssues(ps.mat, u.res));
       const changedNames = g.mapping.filter((m) => m.now !== m.old);
 
       // 미션 확인
@@ -648,7 +668,7 @@
         li.querySelector('.ms-state').innerHTML = s.done ? `✅ <small>${esc(s.note)}</small>` : '⏳';
       });
 
-      if (userText.replace(/\s+$/, '') === ps.mat.text.replace(/\s+$/, '')) {
+      if (!cleaned.fixes.length && userText.replace(/\s+$/, '') === ps.mat.text.replace(/\s+$/, '')) {
         out.innerHTML = '<div class="rw-box info">아직 아무것도 안 바꿨어요. 미션 카드를 보고 🟨 이름이나 🟩 값을 바꿔보세요!</div>';
         return;
       }
@@ -793,8 +813,9 @@
       graded++;
       const codeRows = [...rowsByIdx.values()];
       const groups = codeRows.map((L) => {
-        const val = host.querySelector(`[data-in="${L.idx}"]`).value;
-        return { L, val, orig: L.sig, user: P.userTokens(val, lang).toks };
+        const raw = host.querySelector(`[data-in="${L.idx}"]`).value;
+        const cleaned = P.cleanInput(raw); // 전각 ＃, 폭 0 글자 등 정리
+        return { L, val: cleaned.text, fixes: cleaned.fixes, orig: L.sig, user: P.userTokens(cleaned.text, lang).toks };
       });
       const g = P.grade(groups, lang, 'solo');
       const byRow = new Map();
@@ -808,6 +829,7 @@
         const fb = host.querySelector(`[data-fb="${gr.L.idx}"]`);
         const rowEl = host.querySelector(`[data-row="${gr.L.idx}"]`);
         let list = byRow.get(gr.L.idx) || [];
+        if (gr.fixes.length) list = P.fixIssues(gr.fixes).concat(list); // 정리한 글자 지적은 줄마다 딱 1개
         if (!gr.val.trim()) list = [{ html: '이 줄이 비어 있어요. 설명을 보고 써보세요.' }];
         rowEl.classList.toggle('ok', !list.length);
         rowEl.classList.toggle('bad', !!list.length);
