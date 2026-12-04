@@ -146,7 +146,10 @@
     if (stepper) stepper.innerHTML = stepperHtml();
     const host = document.getElementById('prStage');
     if (!host) return;
-    host.dataset.stage = String(n); // ①은 카드가 따로 있고, ②③④는 큰 카드 하나에 담겨요
+    // 지금 단계 표시 (CSS용). ①은 카드가 따로 있고, ②③④는 큰 카드 하나에 담겨요.
+    // ※ data-stage가 아니라 data-cur-stage예요: data-stage는 "그 단계로 가기" 버튼 전용이라
+    //   카드에 붙이면 카드 안 어디를 눌러도 단계가 처음부터 다시 그려져요.
+    host.dataset.curStage = String(n);
     const fn = [null, stage1, stage2, stage3, stage4][n];
     ps.cleanup = fn(host) || null;
   }
@@ -951,7 +954,8 @@
 
   /* ---------- 화면 전체 클릭 (스테퍼, 범위, 다시 하기 등) ---------- */
   root.addEventListener('click', (e) => {
-    const st = e.target.closest('[data-stage]');
+    // 스테퍼 칸·[다음 단계로] 버튼만 잡아요 (단계 카드 안의 입력창·채점·힌트 클릭은 그냥 통과)
+    const st = e.target.closest('button[data-stage]');
     if (st && root.contains(st)) {
       const n = Number(st.dataset.stage);
       if (!isOpen(n)) { App.toast('앞 단계를 먼저 끝내면 열려요 🔒'); return; }

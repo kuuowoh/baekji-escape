@@ -680,7 +680,8 @@
   /* ---------- 이벤트 ---------- */
   function bindEvents() {
     el.modeTabs.addEventListener('click', (ev) => {
-      const b = ev.target.closest('[data-mode]');
+      // body에도 data-mode(지금 화면 표시)가 붙어 있어서, 메뉴 버튼만 잡히게 button으로 좁혀요
+      const b = ev.target.closest('button[data-mode]');
       if (b && b.dataset.mode !== state.mode) setMode(b.dataset.mode);
     });
 
