@@ -238,6 +238,7 @@
 
   function renderList() {
     if (st.auto) { st.open.delete(st.auto); st.auto = null; }
+    $('.dl-list').style.paddingBottom = ''; // 색인 이동 때 덧댄 빈 공간은 다시 그릴 때 없애요
     const list = filtered();
     const searching = !!st.q.trim();
     const d = dictOf(st.lang);
@@ -297,10 +298,36 @@
     return el;
   }
 
+  /* ---------- 스크롤: 대상의 윗변을 화면 위(머리줄 바로 아래)에 맞춰요 ---------- */
+  /** 지금 실제로 스크롤되는 상자 (데스크톱: 사전 화면 / 휴대폰: 페이지 전체) */
+  function scroller() {
+    const cs = getComputedStyle(root);
+    if (/(auto|scroll)/.test(cs.overflowY) && root.scrollHeight > root.clientHeight + 1) return root;
+    return document.scrollingElement || document.documentElement;
+  }
+  /**
+   * el 의 윗변이 보이는 영역 맨 위 + 8px 에 오게 스크롤해요.
+   * 목록 끝쪽 글자(W, Y …)는 아래 내용이 모자라서 위까지 못 올라가니, 목록 아래에 빈 공간을 그만큼만 덧대요.
+   */
+  function scrollToTop(el, smooth) {
+    if (!el) return;
+    const sc = scroller();
+    const isPage = sc === document.scrollingElement || sc === document.documentElement;
+    const viewTop = isPage ? 0 : sc.getBoundingClientRect().top;
+    const viewH = isPage ? window.innerHeight : sc.clientHeight;
+    const list = $('.dl-list');
+    list.style.paddingBottom = '';
+    const below = list.getBoundingClientRect().bottom - el.getBoundingClientRect().top; // 대상부터 목록 끝까지 높이
+    const lack = viewH - 8 - below;
+    if (lack > 0) list.style.paddingBottom = Math.ceil(lack) + 'px';
+    const top = sc.scrollTop + (el.getBoundingClientRect().top - viewTop) - 8;
+    sc.scrollTo({ top: Math.max(0, top), behavior: smooth === false ? 'auto' : 'smooth' });
+  }
+
   function flash(el) {
     if (!el) return;
     requestAnimationFrame(() => {
-      el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      scrollToTop(el);
       el.classList.remove('dict-flash');
       void el.offsetWidth;
       el.classList.add('dict-flash');
@@ -364,8 +391,7 @@
     const ix = ev.target.closest('[data-ix]');
     if (ix && !ix.disabled) {
       if (st.q.trim()) { st.q = ''; $('.dict-q').value = ''; renderList(); }
-      const sec = root.querySelector('#dl-sec-' + ix.dataset.ix);
-      if (sec) sec.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      scrollToTop(root.querySelector('#dl-sec-' + ix.dataset.ix));
       return;
     }
     const jump = ev.target.closest('[data-jump]');
@@ -408,6 +434,9 @@
   document.addEventListener('baekji:dict-focus', (ev) => {
     const { key, word } = ev.detail || {};
     if (!key) return;
+    // 코드 읽기에서 넘어올 때는 전에 펼쳐 둔 항목은 접고 그 단어만 펼쳐요
+    st.open.clear();
+    st.auto = null;
     st.from = { key, word };
     goTo(key, { fromRead: true });
   });

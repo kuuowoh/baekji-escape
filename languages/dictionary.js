@@ -19,7 +19,8 @@
  *     setup / run                          [📖 예제 코드 읽어보기]로 보낼 때 앞에 붙일 줄 / 통째로 보낼 전체 코드 (선택)
  *     caution: '…'                        초보가 자주 하는 실수 한 줄 (선택)
  *     concept: 'print'                     '같은 기능' 묶음 이름 → "다른 언어로는" 줄을 자동으로 채워요
- *     others:  { c: 'printf' }             직접 적고 싶을 때 (concept 보다 우선)
+ *     others:  { c: 'printf' }             직접 적고 싶을 때 (concept 보다 우선, 그 언어만)
+ *              { c: ['true / false', 'bool'] }  ← 두 번째 칸 = 그 언어 사전에서 이어 줄 단어
  *     related: ['float', 'double']         관련 단어 (같은 언어 사전 안)
  *     aliases: ['정수', '숫자']            검색용 한글 뜻
  *     match:   ['{', '}']                  코드 읽기의 어떤 글자(토큰)를 이 항목으로 연결할지 (없으면 word)
@@ -50,6 +51,7 @@
     bool: { python: 'True · False', c: 'bool (stdbool.h)', cpp: 'bool', csharp: 'bool' },
     none: { python: 'None', c: 'NULL', cpp: 'nullptr', csharp: 'null' },
     toInt: { python: 'int( )', c: 'atoi( )', cpp: 'std::stoi( )', csharp: 'int.Parse( )' },
+    toFloat: { python: 'float( )', c: 'atof( )', cpp: 'std::stod( )', csharp: 'double.Parse( )' },
     toStr: { python: 'str( )', c: 'sprintf( )', cpp: 'std::to_string( )', csharp: '.ToString( )' },
     main: { python: '따로 없어요 (맨 위 줄부터 실행)', c: 'int main(void)', cpp: 'int main()', csharp: 'static void Main()' },
     import: { python: 'import', c: '#include', cpp: '#include', csharp: 'using' },
@@ -189,10 +191,20 @@
     const c = entry.concept && concepts[entry.concept];
     langs.forEach((l) => {
       if (l.id === entry.lang) return;
-      const text = (entry.others && entry.others[l.id]) || (c && c[l.id]);
-      if (!text) return;
       const d = dicts[l.id];
-      const target = entry.concept && d ? d.conceptMap.get(entry.concept) : null;
+      const ov = entry.others && entry.others[l.id];
+      let text;
+      let target = null;
+      if (ov != null) {
+        // 직접 적은 줄: '글자' 또는 ['글자', '그 언어 사전에서 이어 줄 단어']
+        const [t, go] = Array.isArray(ov) ? ov : [ov, null];
+        text = t;
+        target = go && d ? (d.entries.find((x) => x.word === go) || d.entries.find((x) => (x.match || []).includes(go)) || null) : null;
+      } else {
+        text = c && c[l.id];
+        target = entry.concept && d ? d.conceptMap.get(entry.concept) || null : null;
+      }
+      if (!text) return;
       out.push({ lang: l.id, label: l.label, text, target: target ? target.key : null });
     });
     return out;
