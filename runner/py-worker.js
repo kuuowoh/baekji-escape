@@ -4,7 +4,11 @@
  *
  * - 화면(메인 스레드)이 멈추지 않게 Worker 안에서 실행해요.
  * - 무한 루프는 메인 스레드가 3초 뒤 Worker 를 통째로 꺼서 멈춰요 (py-runner.js).
- * - input() 은 '입력값 미리 적기'에 적은 값을 차례로 읽어요.
+ * - input() 은 받은 입력값(미리 적은 값 + 콘솔에서 이어 친 값)을 차례로 읽어요.
+ *   값이 모자라면 에러 대신 'InputEnd'와 그 질문(prompt)을 돌려줘요 → 화면이 콘솔에 입력칸을 띄워요.
+ * - seed 를 받으면 실행 직전에 random.seed(seed) 를 몰래 넣어요 (같은 판이면 랜덤 결과가 똑같게).
+ *   사용자 코드에는 보이지 않고, 줄 번호도 바뀌지 않아요.
+ * - 출력은 조각(segs)으로도 돌려줘요: ['o', 화면 출력] / ['i', 사용자가 입력한 값] → 입력값만 다른 색으로
  * - 에러가 나면 진짜 Traceback 모양의 메시지와, 그 순간 상자(변수) 값을 돌려줘요.
  *
  * 이 파일은 두 가지로 쓰여요.
@@ -53,10 +57,17 @@ def _locals(frame):
         out.append(item)
     return out[:40]
 
-def __baekji_run(src, inputs, max_out):
+def __baekji_run(src, inputs, max_out, seed=None):
     inputs = [str(x) for x in inputs]
-    st = {'n': 0, 'cut': False, 'used': 0}
+    st = {'n': 0, 'cut': False, 'used': 0, 'prompt': ''}
     buf = []
+    segs = []
+
+    def _seg(kind, s):
+        if segs and segs[-1][0] == kind:
+            segs[-1][1] += s
+        else:
+            segs.append([kind, s])
 
     class _W:
         def write(self, s):
@@ -70,6 +81,7 @@ def __baekji_run(src, inputs, max_out):
             st['n'] += len(s)
             buf.append(s)
             if s:
+                _seg('o', s)
                 _baekji_emit(s)
             return len(s)
         def flush(self):
@@ -80,10 +92,20 @@ def __baekji_run(src, inputs, max_out):
     def _input(prompt=''):
         w.write(str(prompt))
         if not inputs:
+            st['prompt'] = str(prompt)
             raise _BaekjiInputEnd()
         v = inputs.pop(0)
         st['used'] += 1
-        w.write(v + '\n')
+        # 입력한 값도 화면에 보이게 (진짜 터미널처럼). 조각은 'i'로 따로 표시해요.
+        if not st['cut']:
+            room = max_out - st['n']
+            shown = v[:max(0, room)]
+            st['n'] += len(shown) + 1
+            buf.append(shown + '\n')
+            _seg('i', shown)
+            _seg('o', '\n')
+            _baekji_emit_in(shown)
+            _baekji_emit('\n')
         return v
 
     lines = src.split('\n')
@@ -96,6 +118,9 @@ def __baekji_run(src, inputs, max_out):
     builtins.input = _input
     g = {'__name__': '__main__', '__builtins__': builtins}
     res = {'ok': True}
+    if seed is not None:
+        import random as _baekji_random
+        _baekji_random.seed(seed)
     try:
         code = compile(src, _USER, 'exec')
         exec(code, g)
@@ -143,9 +168,11 @@ def __baekji_run(src, inputs, max_out):
                'locals': _locals(last.tb_frame) if last else [], 'frames': frames}
         if is_end:
             res['inputsUsed'] = st['used']
+            res['prompt'] = st['prompt']
     finally:
         sys.stdout, sys.stderr, builtins.input = old
     res['stdout'] = ''.join(buf)
+    res['segs'] = segs
     res['cut'] = st['cut']
     return json.dumps(res, ensure_ascii=False)
 `;
@@ -159,6 +186,7 @@ def __baekji_run(src, inputs, max_out):
             pyodide = await self.loadPyodide({ indexURL: m.indexURL });
             // print 가 쓸 때마다 화면으로 조금씩 보내요 (무한 루프로 멈춰도 그때까지의 출력은 보이게)
             pyodide.globals.set('_baekji_emit', function (s) { self.postMessage({ type: 'out', text: String(s) }); });
+            pyodide.globals.set('_baekji_emit_in', function (s) { self.postMessage({ type: 'in', text: String(s) }); });
             pyodide.runPython(HARNESS);
             self.postMessage({ type: 'ready' });
           } catch (err) {
@@ -169,7 +197,8 @@ def __baekji_run(src, inputs, max_out):
         var fn = null;
         try {
           fn = pyodide.globals.get('__baekji_run');
-          var res = fn(String(m.code), m.inputs || [], m.maxOut || 20000);
+          var seed = typeof m.seed === 'number' ? m.seed : null;
+          var res = fn(String(m.code), m.inputs || [], m.maxOut || 20000, seed);
           self.postMessage({ type: 'done', result: JSON.parse(res) });
         } catch (err) {
           self.postMessage({ type: 'done', result: { ok: false, type: 'InternalError', msg: String(err), traceback: String(err), stdout: '', locals: [] } });

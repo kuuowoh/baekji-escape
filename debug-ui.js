@@ -5,6 +5,8 @@
  * - Python: 브라우저 안에서 진짜 실행(runner/py-runner.js) → 에러를 힌트 사다리로
  * - C: 실행 없이 코드만 점검(engine/debug.js staticProblems) → 같은 사다리로
  * - 옆에는 늘 '전공자의 디버깅 순서' 패널: ① 마지막 줄 읽기 → ② 줄로 가기 → ③ 상자 값 확인 → ④ 고치고 다시 실행
+ * - input()은 대화하듯: 값이 모자라면 콘솔에 입력칸 → Enter 하면 지금까지 값 + 새 값으로 '처음부터 다시 실행(다시 재생)'
+ *   같은 판(seed)이면 random 결과가 똑같아서, 이어서 하는 것처럼 보여요. [🔄 새 판]으로 씨앗을 새로 뽑아요.
  * 재료는 '코드 읽기' 입력창의 코드와 같아요 (여기서 고치면 그쪽도 같이 바뀌어요).
  * ========================================================== */
 (function () {
@@ -38,7 +40,22 @@
     selfEdit: false,
     lastErr: null,
     problemCode: null,   // 마지막으로 문제가 났던 코드 (해결 판정 비교용)
+    // 대화형 input() (다시 재생 방식)
+    play: {
+      seed: null,        // 이번 판의 랜덤 씨앗 (같은 판이면 random 결과가 같아요)
+      typed: [],         // 콘솔 입력칸에서 친 값들 (미리 적은 값 다음에 이어서 써요)
+      waiting: false,    // input()이 값을 기다리는 중인지
+      last: null,        // 마지막 실행 결과 (그만하기 때 다시 그리기용)
+    },
   };
+  const newSeed = () => Math.floor(Math.random() * 2147483646) + 1;
+  /** 새 판: 씨앗 새로 뽑고 콘솔 입력 기록 지우기 */
+  function resetPlay(keepSeed) {
+    if (!keepSeed) ds.play.seed = null;
+    ds.play.typed = [];
+    ds.play.waiting = false;
+    ds.play.last = null;
+  }
 
   /* ---------- 같은 코드인지(줄 대부분이 같은지) ---------- */
   function codeLines(src) {
@@ -309,6 +326,36 @@
     const body = text ? lines.map((l) => (traceLine && l.startsWith('🔎') ? `<span class="tr-line">${esc(l)}</span>` : esc(l))).join('\n') : '<span class="pr-small">(화면에 출력한 것이 없어요)</span>';
     return `<pre class="dbg-stdout">${body}</pre>${cut ? '<p class="pr-small">✂️ 출력이 너무 길어서 뒷부분은 잘랐어요.</p>' : ''}`;
   }
+  /** 콘솔 본문: 화면 출력은 그대로, 사용자가 입력한 값은 다른 색으로 */
+  function segsHtml(r) {
+    const segs = Array.isArray(r.segs) && r.segs.length ? r.segs : (r.stdout ? [['o', r.stdout]] : []);
+    return segs.map(([k, t]) => (k === 'i' ? `<span class="con-in">${esc(t)}</span>` : esc(t))).join('');
+  }
+  /**
+   * 실행 결과 콘솔 한 덩어리.
+   * opt.waiting: input() 입력칸 표시 / opt.ended: "프로그램이 끝났어요" / opt.stopped: "실행을 멈췄어요"
+   */
+  function consoleBlock(r, code, opt) {
+    const o = opt || {};
+    const usesRandom = /\brandom\b/.test(code || '');
+    const body = segsHtml(r);
+    const empty = !body && !o.waiting ? '<span class="pr-small">(화면에 출력한 것이 없어요)</span>' : '';
+    const ask = o.waiting
+      ? `<span class="con-ask"><input class="con-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send"
+          aria-label="${esc((r.prompt || '').trim() || 'input()에 넣을 값')}"><button type="button" class="con-send" data-send-input aria-label="입력값 보내기">⏎</button></span>`
+      : '';
+    const foot = o.waiting
+      ? `<div class="con-foot"><span>⌨️ 값을 쓰고 <kbd>Enter</kbd> · <kbd>Esc</kbd>는 그만하기</span><button type="button" class="btn-ghost con-stop" data-stop-run>그만하기</button></div>`
+      : o.stopped ? '<p class="con-end stop">⏹ 실행을 멈췄어요. ▷ 실행해보기를 누르면 처음부터 다시 해요.</p>'
+        : o.ended ? '<p class="con-end">✅ 프로그램이 끝났어요</p>' : '';
+    return `<div class="dbg-block console">
+      ${usesRandom ? `<div class="con-round"><span>🎲 같은 판에서는 정답(랜덤)이 그대로예요</span><button type="button" class="con-new" data-new-round>🔄 새 판</button></div>` : ''}
+      <h4>실행 결과 <small>${esc(o.title || '화면 출력')}</small></h4>
+      <pre class="dbg-stdout">${body}${empty}${ask}</pre>${r.cut ? '<p class="pr-small">✂️ 출력이 너무 길어서 뒷부분은 잘랐어요.</p>' : ''}
+      ${foot}
+    </div>`;
+  }
+
   function tracebackHtml(r) {
     const lines = String(r.traceback || '').split('\n');
     const lastIdx = lines.length - 1;
@@ -352,11 +399,25 @@
   }
 
   /* ---------- Python 실행 ---------- */
+  /** '입력값 미리 적기' 칸의 값들 (마지막 빈 줄은 빼요) */
+  function prefilled() {
+    return ($('.dbg-inputs') ? $('.dbg-inputs').value : '').split('\n').map((s) => s.replace(/\r$/, '')).filter((s, i, arr) => !(i === arr.length - 1 && s === ''));
+  }
+
+  /**
+   * opts.replay   콘솔 입력칸에서 Enter → 지금까지 값 + 새 값으로 같은 판을 처음부터 다시 실행
+   * opts.newRound [🔄 새 판] → 씨앗 새로 뽑고 입력 기록 지우고 처음부터
+   * opts.trace    print 넣어 실행해 보기 (같은 판·같은 입력값으로)
+   * (아무것도 없으면) ▷ 실행해보기 → 같은 판에서 처음부터 (콘솔에서 친 값은 지우고 다시 물어봐요)
+   */
   async function runPython(opts) {
     const o = opts || {};
     if (ds.running || !ds.runner) return;
+    if (o.newRound) resetPlay(false);
+    else if (!o.replay && !o.trace) resetPlay(true);
+    if (ds.play.seed == null) ds.play.seed = newSeed();
     const code = o.code || editor().value;
-    const inputs = ($('.dbg-inputs') ? $('.dbg-inputs').value : '').split('\n').map((s) => s.replace(/\r$/, '')).filter((s, i, arr) => !(i === arr.length - 1 && s === ''));
+    const inputs = prefilled().concat(ds.play.typed);
     const out = $('.dbg-out');
     const status = $('.dbg-status');
     const btn = $('.dbg-run');
@@ -374,18 +435,68 @@
     }
     ds.offline = false;
     status.innerHTML = '<span class="spin"></span> 실행 중… (3초가 넘으면 멈춰요)';
-    if (!o.trace) out.innerHTML = `<div class="dbg-block console"><h4>실행 결과 <small>화면 출력</small></h4><pre class="dbg-stdout live"></pre></div>`;
-    const live = out.querySelector('.dbg-stdout.live');
+    ds.play.waiting = false;
+    if (o.replay) {
+      // 다시 재생: 지금 콘솔은 그대로 두고 입력칸만 잠가요 (끝나면 이어진 것처럼 전체를 다시 그려요)
+      const inp = $('.con-input');
+      if (inp) inp.disabled = true;
+    } else if (!o.trace) {
+      out.innerHTML = consoleBlock({ segs: [] }, code, {}).replace('<pre class="dbg-stdout">', '<pre class="dbg-stdout live">');
+    }
+    const live = !o.replay && !o.trace ? out.querySelector('.dbg-stdout.live') : null;
+    if (live) live.innerHTML = '';
     let shown = 0;
     const r = await ds.runner.run(code, inputs, {
       timeout: 3000,
-      onOut: (t) => { if (live && shown < 4000) { live.textContent += t; shown += t.length; } },
+      seed: ds.play.seed,
+      onOut: (t, kind) => {
+        if (!live || shown >= 4000) return;
+        if (kind === 'i') { const sp = document.createElement('span'); sp.className = 'con-in'; sp.textContent = t; live.appendChild(sp); }
+        else live.appendChild(document.createTextNode(t));
+        shown += t.length;
+      },
     });
     ds.running = false;
     btn.disabled = false;
     status.innerHTML = r.timeout ? '⏱ 3초가 지나서 멈췄어요' : '';
     if (o.trace) { showTrace(r, o.trace); return; }
+    ds.play.last = { r, code };
+    if (r.stopped) { stoppedView(r, code); return; }
+    if (r.type === 'InputEnd') { waitInput(r, code); return; }
     handlePy(r, code);
+  }
+
+  /** input()이 값을 기다려요 → 콘솔 맨 아래, 질문 바로 뒤에 입력칸 */
+  function waitInput(r, code) {
+    ds.play.waiting = true;
+    $('.dbg-status').innerHTML = '⌨️ 입력을 기다리고 있어요';
+    $('.dbg-out').innerHTML = consoleBlock(r, code, { waiting: true, title: '입력을 기다리는 중' });
+    const pre = $('.dbg-out .dbg-stdout');
+    if (pre) pre.scrollTop = pre.scrollHeight; // 출력이 길어도 입력칸이 보이게
+    const inp = $('.con-input');
+    if (inp) {
+      inp.focus({ preventScroll: true });
+      inp.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+  }
+  /** 콘솔 입력칸에서 Enter */
+  function submitInput() {
+    const inp = $('.con-input');
+    if (!inp || ds.running || !ds.play.waiting) return;
+    ds.play.typed.push(inp.value);
+    runPython({ replay: true });
+  }
+  /** Esc / [그만하기] → 실행 중이면 멈추고, 기다리는 중이면 입력칸을 닫아요 */
+  function stopRun() {
+    if (ds.running) { ds.runner.stop(); return; }
+    if (!ds.play.waiting) return;
+    const last = ds.play.last;
+    stoppedView(last ? last.r : { segs: [] }, last ? last.code : editor().value);
+  }
+  function stoppedView(r, code) {
+    ds.play.waiting = false;
+    $('.dbg-status').innerHTML = '';
+    $('.dbg-out').innerHTML = consoleBlock(r, code, { stopped: true });
   }
 
   function offline(err) {
@@ -413,7 +524,7 @@
 
     // 1) 에러 없음
     if (r.ok) {
-      let html = `<div class="dbg-block console"><h4>실행 결과 <small>화면 출력</small></h4>${stdoutHtml(r.stdout, r.cut)}</div>`;
+      let html = consoleBlock(r, code, { ended: true });
       if (expected.trim()) {
         const d = D.diffOutput(expected, r.stdout);
         if (!d.same) {
@@ -437,7 +548,7 @@
     if (r.timeout) {
       const L = D.timeoutLadder(code);
       setProblem(L, 'timeout', code);
-      out.innerHTML = `<div class="dbg-block console"><h4>실행 결과 <small>멈추기 전까지 화면 출력</small></h4>${stdoutHtml(r.stdout, false)}</div>
+      out.innerHTML = `${consoleBlock(Object.assign({}, r, { cut: false }), code, { title: '멈추기 전까지 화면 출력' })}
         <div class="dbg-block err dbg-msg"><h4>⏱ 3초가 지나도 끝나지 않아서 멈췄어요</h4>
           <p>프로그램이 스스로 끝나지 않으면 컴퓨터는 영원히 기다려요. <b>끝나지 않는 반복(무한 루프)</b>일 수 있어요.</p></div>
         <div class="dbg-block"><button type="button" class="btn-ghost trace-btn" data-trace>🔎 반복문 안에 print 넣어서 실행해 보기</button></div>`;
@@ -456,7 +567,7 @@
     setProblem(L, 'error', code);
     ds.lastErr = r;
     out.innerHTML = `
-      <div class="dbg-block console"><h4>실행 결과 <small>화면 출력</small></h4>${stdoutHtml(r.stdout, r.cut)}</div>
+      ${consoleBlock(r, code, {})}
       <div class="dbg-block err"><h4>🚨 에러 메시지 <small>(파이썬이 보여주는 진짜 모습)</small></h4>
         <pre class="tb">${tracebackHtml(r)}</pre>${guideHtml(r, L)}</div>
       ${localsHtml(r, L)}`;
@@ -527,7 +638,8 @@
       <p class="pr-small">${t.loopLine}번째 줄 반복문 안 마지막에 이 줄을 <b>임시로</b> 넣었어요: <code>${esc(t.printLine)}</code></p>
       ${stdoutHtml(r.stdout, r.cut, true)}
       ${r.timeout ? '<p class="pr-small">⏱ 3초가 지나서 멈췄어요. 같은 값이 계속 나오면, 그 상자가 반복 안에서 안 바뀌는 거예요.</p>' : ''}
-      ${!r.ok && !r.timeout ? `<p class="pr-small">중간에 에러가 났어요: ${esc((r.type || '') + ' ' + (r.msg || ''))}</p>` : ''}
+      ${r.type === 'InputEnd' ? '<p class="pr-small">⌨️ input()에 넣을 값이 더 필요해서 여기까지만 실행했어요.</p>'
+        : !r.ok && !r.timeout ? `<p class="pr-small">중간에 에러가 났어요: ${esc((r.type || '') + ' ' + (r.msg || ''))}</p>` : ''}
       <p class="trace-tip">💡 🔎 줄을 위에서부터 읽으며, 상자 값이 <b>처음으로 예상과 달라지는 순간</b>을 찾아보세요.</p></div>`;
     const anchor = $('[data-trace]');
     if (anchor) anchor.closest('.dbg-block').insertAdjacentHTML('afterend', html);
@@ -591,6 +703,10 @@
       ed.dispatchEvent(new Event('input', { bubbles: true }));
     }
     if (e.target.classList.contains('dbg-code') && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); run(); }
+    if (e.target.classList.contains('con-input')) {
+      if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); submitInput(); }
+      else if (e.key === 'Escape') { e.preventDefault(); stopRun(); }
+    }
   });
   root.addEventListener('change', (e) => {
     if (!e.target.classList.contains('dbg-ex') || e.target.value === '') return;
@@ -606,6 +722,7 @@
     if ($('.dbg-inputs')) { $('.dbg-inputs').value = ex.inputs || ''; $('.io-inputs').open = !!ex.inputs; }
     if ($('.dbg-expected')) { $('.dbg-expected').value = ex.expected || ''; $('.io-expected').open = !!ex.expected; }
     ds.fileName = 'buggy_' + (Number(e.target.dataset.last || 0) + 1) + (ds.langId === 'c' ? '.c' : '.py');
+    resetPlay(false); // 다른 예제 → 새 판
     if ($('.file-tag')) $('.file-tag').textContent = ds.fileName;
     forgetProblem();
     $('.dbg-out').innerHTML = `<div class="dbg-block">🐞 <b>${esc(ex.title)}</b> 예제를 불러왔어요. ${ds.langId === 'c' ? '🔍 점검하기' : '▷ 실행해보기'}를 눌러보세요.</div>`;
@@ -614,6 +731,9 @@
   function run() { if (ds.langId === 'c') checkC(); else runPython(); }
   root.addEventListener('click', (e) => {
     if (e.target.closest('.dbg-run')) { run(); return; }
+    if (e.target.closest('button[data-send-input]')) { submitInput(); return; }
+    if (e.target.closest('button[data-stop-run]')) { stopRun(); return; }
+    if (e.target.closest('button[data-new-round]')) { if (!ds.running) runPython({ newRound: true }); return; }
     const nh = e.target.closest('[data-next-hint]');
     if (nh) { openHint(nh.dataset.nextHint); return; }
     const st = e.target.closest('[data-step]');
@@ -630,6 +750,7 @@
     if (!$('.dbg-layout') || ds.langId !== lang.id) {
       ds.current = null; ds.cList = []; ds.mode = null; forgetProblem();
       ds.steps = [false, false, false, false];
+      resetPlay(false);
       shell();
       return;
     }

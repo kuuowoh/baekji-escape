@@ -11,6 +11,7 @@
  *
  * 저장: localStorage 'baekji-escape:progress:v1'
  *   { last: { mode, lang, code, title, mine, stage, range, stageDone, solved, word, dictKey, at },
+ *     lastPractice: { title, stage, stageDone, at }   ← 홈 '학습 흐름' 02 카드의 진행 표시
  *     dictSeen: { 'python:3': 1, ... }, badges: { first: 받은 시각, ... } }
  * ========================================================== */
 (function () {
@@ -36,7 +37,7 @@
 
   /* ---------- 저장 ---------- */
   const readJson = (key) => { try { return JSON.parse(window.localStorage.getItem(key)) || {}; } catch (e) { return {}; } };
-  const data = Object.assign({ last: null, dictSeen: {}, badges: {} }, readJson(STORE_KEY));
+  const data = Object.assign({ last: null, lastPractice: null, dictSeen: {}, badges: {} }, readJson(STORE_KEY));
   if (!data.dictSeen || typeof data.dictSeen !== 'object') data.dictSeen = {};
   if (!data.badges || typeof data.badges !== 'object') data.badges = {};
   function save() {
@@ -89,6 +90,7 @@
       rec.stage = cur.stage;
       rec.range = cur.range;
       rec.stageDone = (cur.done || []).includes(cur.stage);
+      data.lastPractice = { title: t.title, stage: rec.stage, stageDone: rec.stageDone, at: rec.at };
     }
     if (mode === 'debug' && prev && prev.mode === 'debug' && prev.solved && prev.code === rec.code) rec.solved = true;
     data.last = rec;
@@ -136,6 +138,7 @@
   document.addEventListener('baekji:practice-complete', (e) => {
     const d = e.detail || {};
     if (data.last && data.last.mode === 'practice' && data.last.stage === d.n) { data.last.stageDone = true; data.last.at = Date.now(); save(); }
+    if (data.lastPractice && data.lastPractice.stage === d.n) { data.lastPractice.stageDone = true; save(); }
     const ids = ['first'];
     if (d.n === 1 && d.acc === 100) ids.push('perfect');
     celebrate(award(ids));
@@ -209,6 +212,8 @@
   window.BaekjiProgress = {
     BADGES,
     last: () => data.last,
+    lastPractice: () => data.lastPractice || (data.last && data.last.mode === 'practice'
+      ? { title: data.last.title, stage: data.last.stage, stageDone: data.last.stageDone, at: data.last.at } : null),
     stats,
     titleOf,
     badges: () => BADGES.map((b) => Object.assign({ at: data.badges[b.id] || null }, b)),

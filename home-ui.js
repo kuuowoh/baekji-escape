@@ -1,7 +1,7 @@
 /* ==========================================================
  * 백지탈출 — home-ui.js  (🏠 홈 대시보드)
  *
- * 히어로 → [이어하기] → 학습 흐름 띠 → 학습 도구 4개 → 색 약속 · 내 기록(배지)
+ * 히어로 → [이어하기] → 학습 흐름(기능 카드 4개) → 색 약속 · 내 기록(배지)
  * 기록은 progress.js(BaekjiProgress)가 모아 두고, 여기서는 보여주기만 해요.
  * ========================================================== */
 (function () {
@@ -26,17 +26,12 @@
     arrow: '<svg viewBox="0 0 24 24"><path d="M5 12h13M13 7l5 5-5 5"/></svg>',
   };
 
-  const FLOW = [
-    { mode: 'read', no: '01', name: '읽기', sub: '색으로 구별해요' },
-    { mode: 'practice', no: '02', name: '따라 쓰기', sub: '손으로 익혀요' },
-    { mode: 'debug', no: '03', name: '고치기', sub: '순서대로 찾아요' },
-    { mode: 'dict', no: '04', name: '찾아보기', sub: '내 말로 이해해요' },
-  ];
-  const TOOLS = [
-    { mode: 'read', name: '코드 읽기', desc: '단어마다 색으로 — 외울 것과 내 마음대로인 것' },
-    { mode: 'practice', name: '필사 연습', desc: '따라 쓰기 → 빈칸 → 바꿔 쓰기 → 혼자 쓰기' },
-    { mode: 'debug', name: '힌트 디버깅', desc: '정답 대신, 전공자의 디버깅 순서대로 힌트' },
-    { mode: 'dict', name: '언어 사전', desc: '모르는 단어를 찾아보는 Python·C 사전' },
+  /* 학습 흐름 = 학습 도구 (예전의 '흐름 띠'와 '도구 카드 4개'를 하나로 합쳤어요) */
+  const STEPS = [
+    { mode: 'read', no: '01', name: '코드 읽기', desc: '단어마다 색으로, 외울 것과 내 마음대로인 것' },
+    { mode: 'practice', no: '02', name: '필사 연습', desc: '따라 쓰기 → 빈칸 → 바꿔 쓰기 → 혼자 쓰기' },
+    { mode: 'debug', no: '03', name: '힌트 디버깅', desc: '정답 대신, 전공자의 디버깅 순서대로 힌트' },
+    { mode: 'dict', no: '04', name: '언어 사전', desc: '모르는 단어를 찾아보는 Python·C 사전' },
   ];
   const COLORS = [
     { cat: 'syntax', label: '문법', ex: 'for', desc: '언어가 정해 둔 단어예요. 철자 그대로 외워요.' },
@@ -161,6 +156,34 @@
     </section>`;
   }
 
+  /* ---------- 학습 흐름 (카드 4개 = 4개 기능으로 가는 길) ---------- */
+  function flowHtml() {
+    const lp = P.lastPractice ? P.lastPractice() : null;
+    // 필사 진행 중(4단계를 다 끝내지 않은) 코드가 있으면 02 카드에 작게 표시
+    const doing = lp && !(lp.stage === 4 && lp.stageDone);
+    const progHtml = doing
+      ? `<span class="fc-prog" title="${esc(lp.title)} 필사 ${lp.stage}단계${lp.stageDone ? '까지 끝냄' : ' 하는 중'}">
+          <span class="fc-prog-name">${esc(lp.title)}</span><span class="fc-prog-bar" aria-hidden="true"><i style="width:${(lp.stage / 4) * 100}%"></i></span><b>${lp.stage}/4</b></span>`
+      : '';
+    return `<section class="home-flow" aria-labelledby="hmFlowTitle">
+      <div class="sec-head">
+        <div><p class="eyebrow">학습 흐름</p><h2 class="sec-title" id="hmFlowTitle">읽고 → 따라 쓰고 → 고치면서 배워요</h2></div>
+        <p class="sec-aside">순서대로 해도 좋고, 필요한 것부터 골라도 돼요.</p>
+      </div>
+      <ol class="flow-grid">${STEPS.map((t, i) => `
+        <li class="flow-cell">
+          ${i ? `<span class="flow-arrow" aria-hidden="true">${ICON.arrow}</span>` : ''}
+          <button type="button" class="card flow-card" data-go="${t.mode}">
+            <span class="fc-top"><span class="fc-no">${t.no}</span><span class="fc-ic" aria-hidden="true">${ICON[t.mode]}</span></span>
+            <span class="fc-body"><span class="fc-name">${esc(t.name)}</span><span class="fc-desc">${esc(t.desc)}</span>
+              ${t.mode === 'practice' ? progHtml : ''}</span>
+            <span class="fc-go" aria-hidden="true">${ICON.arrow}</span>
+          </button>
+        </li>`).join('')}
+      </ol>
+    </section>`;
+  }
+
   /* ---------- 그리기 ---------- */
   function render() {
     root.innerHTML = `<div class="home-wrap">
@@ -184,28 +207,7 @@
         ${resumeHtml()}
       </div>
 
-      <nav class="card flow" aria-label="학습 흐름">${FLOW.map((f, i) => `
-        ${i ? `<span class="flow-arrow" aria-hidden="true">${ICON.arrow}</span>` : ''}
-        <button type="button" class="flow-item" data-go="${f.mode}">
-          <span class="flow-ic" aria-hidden="true"><small>${f.no}</small>${ICON[f.mode]}</span>
-          <span class="flow-text"><b>${esc(f.name)}</b><small>${esc(f.sub)}</small></span>
-        </button>`).join('')}
-      </nav>
-
-      <section class="home-tools" aria-labelledby="hmToolTitle">
-        <div class="sec-head">
-          <div><p class="eyebrow">학습 도구</p><h2 class="sec-title" id="hmToolTitle">어디서 시작해볼까요?</h2></div>
-          <p class="sec-aside">정해진 순서는 없어요. 지금 필요한 것부터 골라보세요.</p>
-        </div>
-        <div class="tool-grid">${TOOLS.map((t) => `
-          <button type="button" class="card tool-card" data-go="${t.mode}">
-            <span class="tc-ic" aria-hidden="true">${ICON[t.mode]}</span>
-            <span class="tc-name">${esc(t.name)}</span>
-            <span class="tc-desc">${esc(t.desc)}</span>
-            <span class="tc-go" aria-hidden="true">${ICON.arrow}</span>
-          </button>`).join('')}
-        </div>
-      </section>
+      ${flowHtml()}
 
       <div class="home-bottom">
         ${colorHtml()}
