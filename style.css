@@ -5,6 +5,7 @@
  *
  * 순서: 1 바탕·토큰 → 2 틀(메뉴·머리줄·페이지 머리) → 3 공통 부품
  *      → 4 코드 읽기 → 5 단어 카드 → 6 필사 연습 → 7 힌트 디버깅 → 8 언어 사전 → 9 휴대폰
+ *      → 10 시작 화면(스플래시)
  * ========================================================== */
 
 /* ===================== 1. 바탕 · 토큰 ===================== */
@@ -1011,4 +1012,86 @@ table.locals, table.diff { width: 100%; border-collapse: separate; border-spacin
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
+/* ===================== 10. 시작 화면 (스플래시) =====================
+ * 0.0s 로고 통! → 0.4s 줄 3개 그리기 → 0.9s 커서 2번 깜빡 → 1.2s "백지탈출" 타이핑
+ * → 1.6s 부제 페이드인 → 2.0s 전환(splash.js: 로고 자리로 동그랗게 줄어듦)
+ * 숨김 상태는 모두 애니메이션의 "시작 프레임"(backwards)에만 있어서,
+ * 움직임 줄이기 설정으로 애니메이션이 꺼지면 처음부터 완성된 모습으로 보여요.
+ * ================================================================= */
+.splash {
+  position: fixed; left: 0; top: 0; width: 100%; height: 100vh; height: 100dvh; z-index: 100;
+  display: none; flex-direction: column; align-items: center; justify-content: center;
+  padding: 24px; background: #ff6b4a; color: #fff; overflow: hidden;
+  cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+}
+html.splash-on { background: #ff6b4a; }
+html.splash-on body { overflow: hidden; }
+html.splash-on .splash { display: flex; }
+
+.sp-center { display: flex; flex-direction: column; align-items: center; text-align: center; margin-top: -4vh; }
+.sp-logo-wrap { width: 120px; height: 120px; will-change: transform; }
+.sp-logo {
+  display: block; width: 120px; height: 120px; overflow: visible;
+  filter: drop-shadow(0 16px 30px rgba(140, 36, 12, .28));
+  animation: sp-pop .55s cubic-bezier(.34, 1.56, .64, 1) backwards;
+}
+.sp-line { transform-box: fill-box; transform-origin: 0 50%; animation: sp-draw .15s ease-out backwards; }
+.sp-l1 { animation-delay: .4s; }
+.sp-l2 { animation-delay: .55s; }
+.sp-l3 { animation-delay: .7s; }
+.sp-cur { animation: sp-blink2 .7s linear .9s; }
+
+.sp-word { position: relative; margin-top: 28px; font-size: 42px; font-weight: 800; letter-spacing: -1.4px; line-height: 1.2; white-space: nowrap; }
+.sp-ghost { visibility: hidden; padding-right: 12px; }
+.sp-type { position: absolute; left: 0; top: 0; height: 100%; display: flex; align-items: center; }
+.sp-ch { display: block; overflow: hidden; animation: sp-char .01s linear backwards; animation-delay: calc(1.2s + var(--i) * .09s); }
+.sp-wcur {
+  display: block; width: 4px; height: .92em; margin-left: 5px; border-radius: 2px; background: #fff;
+  animation: sp-hide .01s linear 1.2s backwards, blink 1s steps(1) 1.2s infinite;
+}
+.sp-sub {
+  margin: 14px 0 0; max-width: 30em; font-size: 15.5px; font-weight: 600; line-height: 1.55;
+  color: rgba(255, 255, 255, .8); word-break: keep-all;
+  animation: sp-rise .45s ease-out 1.6s backwards;
+}
+
+.sp-dots {
+  position: absolute; left: 0; right: 0; bottom: calc(60px + env(safe-area-inset-bottom));
+  display: flex; justify-content: center; gap: 8px;
+  animation: sp-fade .4s ease-out .2s backwards;
+}
+.sp-dots i { width: 8px; height: 8px; border-radius: 50%; background: #fff; animation: sp-bounce 1s ease-in-out infinite; }
+.sp-dots i:nth-child(2) { animation-delay: .15s; }
+.sp-dots i:nth-child(3) { animation-delay: .3s; }
+
+.sp-skip {
+  position: absolute; right: calc(20px + env(safe-area-inset-right)); bottom: calc(20px + env(safe-area-inset-bottom));
+  padding: 9px 16px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .45);
+  background: rgba(255, 255, 255, .14); color: #fff; font: 700 14px/1 var(--font-ui); cursor: pointer;
+  animation: sp-fade .4s ease-out .3s backwards;
+}
+.sp-skip:hover { background: rgba(255, 255, 255, .26); }
+.sp-skip:focus-visible { outline: 3px solid rgba(255, 255, 255, .7); outline-offset: 2px; }
+
+/* 전환 직후: 사이드바(휴대폰은 머리줄) 로고가 살짝 페이드인 */
+html.splash-reveal .brand-mark,
+html.splash-reveal .tb-logo { animation: sp-logo-in .45s cubic-bezier(.34, 1.56, .64, 1) backwards; }
+html.splash-reveal .brand-name { animation: sp-fade .4s ease-out .08s backwards; }
+
+@keyframes sp-pop { from { opacity: 0; transform: scale(.6); } }
+@keyframes sp-draw { from { transform: scaleX(0); } }
+@keyframes sp-blink2 { 0%, 24% { opacity: 1; } 25%, 49% { opacity: 0; } 50%, 74% { opacity: 1; } 75%, 99% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes sp-char { from, to { max-width: 0; } }
+@keyframes sp-hide { from, to { opacity: 0; } }
+@keyframes sp-rise { from { opacity: 0; transform: translateY(6px); } }
+@keyframes sp-fade { from { opacity: 0; } }
+@keyframes sp-bounce { 0%, 60%, 100% { transform: translateY(0); opacity: .55; } 30% { transform: translateY(-9px); opacity: 1; } }
+@keyframes sp-logo-in { from { opacity: 0; transform: scale(.6); } }
+
+@media (max-width: 480px) {
+  .sp-word { font-size: 36px; margin-top: 24px; }
+  .sp-sub { font-size: 14px; max-width: 17em; }
 }
