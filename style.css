@@ -687,17 +687,19 @@ table.locals, table.diff { width: 100%; border-collapse: collapse; font-size: 14
 .dict-list { display: flex; flex-direction: column; gap: 14px; }
 .dict-card { border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px 12px; background: #fff; scroll-margin-top: 12px; }
 .dict-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-.dict-card-head h3 { margin: 0; font-size: 17px; display: flex; align-items: center; gap: 6px; }
-.dict-cat { font-size: 12px; font-weight: 700; color: var(--ink-faint); background: var(--line-soft); border-radius: 999px; padding: 2px 9px; }
-.dict-analogy { margin: 6px 0 10px; font-size: 14.5px; color: var(--ink-soft); }
-.dict-cells { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.dict-card-head { flex-wrap: nowrap; }
+.dict-card-head h3 { margin: 0; font-size: 17px; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.dict-cat { flex: none; font-size: 12px; font-weight: 700; color: var(--ink-faint); background: var(--line-soft); border-radius: 999px; padding: 2px 9px; }
+.dict-analogy { margin: 3px 0 10px; font-size: 13px; color: var(--ink-faint); }
+/* 기본: 두 언어 나란히 / 네 언어 펼치면 2×2 */
+.dict-cells { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .dict-cell { display: flex; flex-direction: column; gap: 6px; min-width: 0; border: 1px solid var(--line); border-radius: 12px; padding: 9px 10px 10px; background: #fcfbf8; }
 .dict-cell.cur { border: 2px solid var(--accent); background: #fff; box-shadow: 0 2px 10px rgba(47, 91, 234, .12); }
 .dict-cell.preview { background: #f7f8fa; }
-.dc-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 14px; }
+.dc-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 14px; min-height: 26px; }
 .dc-now { font-size: 11px; font-weight: 800; color: #fff; background: var(--accent); border-radius: 999px; padding: 1px 8px; }
 .dc-preview { font-size: 11px; font-weight: 700; color: var(--ink-faint); border: 1px dashed #c7cad1; border-radius: 999px; padding: 0 7px; }
-.dict-code { margin: 0; padding: 8px 10px; border-radius: 8px; background: #fff; border: 1px solid var(--line-soft); font-family: var(--font-code); font-size: 13px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.dict-code { margin: 0; padding: 8px 10px; border-radius: 8px; background: #fff; border: 1px solid var(--line-soft); font-family: var(--font-code); font-size: 13px; line-height: 1.6; white-space: pre; overflow-x: auto; }
 .dict-code code { font-family: inherit; }
 .dict-code.plain { color: #3c4352; background: #fdfdfe; }
 .dtok { border-radius: 3px; }
@@ -706,8 +708,19 @@ table.locals, table.diff { width: 100%; border-collapse: collapse; font-size: 14
 .dtok.c-name { background: var(--name-bg); }
 .dtok.c-value { background: var(--value-bg); }
 .dc-note { margin: 0; font-size: 12.5px; color: var(--ink-soft); line-height: 1.55; }
-.dc-actions { margin-top: auto; padding-top: 2px; }
-.dc-read { font-size: 13px; padding: 5px 10px; }
+.dc-read { margin-left: auto; border: 1px solid var(--line); background: #fff; color: var(--ink-soft); border-radius: 8px; padding: 2px 9px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.dc-read:hover { border-color: var(--accent); color: var(--accent); }
+.dc-read.cur { border-color: var(--accent); color: var(--accent); }
+.dict-more { margin-top: 8px; text-align: right; }
+.dict-more .linkish { font-size: 13px; }
+/* 비교 선택줄: [왼쪽] ⇄ [오른쪽 ▾] */
+.dict-pair { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fcfbf8; }
+.dp-label { font-size: 13px; font-weight: 800; color: var(--ink-faint); margin-right: 2px; }
+.dp-left { display: inline-flex; align-items: baseline; gap: 6px; padding: 5px 12px; border-radius: 10px; background: #fff; border: 2px solid var(--accent); font-size: 14.5px; }
+.dp-left small { font-size: 11.5px; color: var(--ink-faint); font-weight: 600; }
+.dp-swap { font-size: 17px; line-height: 1; padding: 6px 10px; font-weight: 800; }
+.dp-right { font: inherit; font-size: 14.5px; font-weight: 700; padding: 6px 10px; border: 2px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); cursor: pointer; }
+.dp-right:focus { outline: 0; border-color: var(--accent); }
 .dict-diff { margin-top: 10px; padding: 8px 12px; border-radius: 10px; background: #fffbea; border: 1px dashed #ecd27a; font-size: 13.5px; }
 .dict-diff ul { margin: 4px 0 0; padding-left: 18px; line-height: 1.65; }
 .dict-empty { padding: 26px 16px; text-align: center; border: 1px dashed var(--line); border-radius: 14px; color: var(--ink-soft); }
@@ -715,9 +728,6 @@ table.locals, table.diff { width: 100%; border-collapse: collapse; font-size: 14
 .pop-dict { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 13px; }
 .pop-dict .linkish { font-weight: 700; font-size: 13.5px; }
 .pop-dict .pop-small { display: block; margin-top: 2px; }
-@media (max-width: 1100px) {
-  .dict-cells { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
 
 @media (max-width: 860px) {
   .topbar { padding: 12px 14px; }
@@ -737,7 +747,12 @@ table.locals, table.diff { width: 100%; border-collapse: collapse; font-size: 14
   .mode-tabs { width: 100%; order: 3; }
   .mode-tabs button { flex: 1; padding: 7px 4px; font-size: 13px; }
   .dict-panel { padding: 14px; }
-  .dict-cells { grid-template-columns: minmax(0, 1fr); }
+  .dict-cells { grid-template-columns: minmax(0, 1fr); }  /* 휴대폰: 두 언어(또는 네 언어) 위아래로 */
+  .dict-pair { gap: 6px; flex-wrap: nowrap; padding: 8px 10px; }
+  .dp-left small { display: none; }  /* 휴대폰: [Python] ⇄ [C ▾] 한 줄에 */
+  .dp-left, .dp-right { padding: 5px 9px; }
+  .dp-right-wrap { min-width: 0; flex: 1; }
+  .dp-right { width: 100%; }
   .dict-card { padding: 12px; }
   .practice-view { padding: 12px; overflow: visible; }
   .pr-panel { padding: 14px; }

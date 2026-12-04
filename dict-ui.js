@@ -1,11 +1,12 @@
 /* ==========================================================
  * 백지탈출 — dict-ui.js
- * 📚 언어 사전(라이트 버전) 화면
- *  - 검색: 한글이든 코드든 (예: 출력, print, printf, 반복, for)
- *  - 분류 칩: 전체 / 기본 / 입출력 / 조건·반복 / 함수 / 묶음
- *  - 항목 카드: 비유 한 줄 + 언어별 코드 나란히 + 차이 포인트 + [📖 이 코드 읽어보기]
- *  - 지금 고른 언어(Python 또는 C) 칸을 맨 앞에 두고 강조
- *  - 하이라이트 엔진이 있는 언어(Python·C)는 1단계와 같은 색 구분, 없는 언어(C++·C#)는 '미리보기'
+ * 📚 언어 사전(라이트 버전) 화면 — "두 언어 비교" 방식
+ *  - 비교 선택줄: [왼쪽 언어] ⇄ [오른쪽 언어 ▾]
+ *      왼쪽 = 위에서 고른 언어(자동), 오른쪽 = 드롭다운, ⇄ = 좌우 바꾸기
+ *      고른 비교 언어는 localStorage 에 기억해요
+ *  - 카드: 아이콘 + 이름 + 분류 배지 / 비유 한 줄 / 두 언어 코드 나란히 / 차이 포인트(두 언어에 맞게)
+ *  - [네 언어 모두 보기 ▾] : 그 카드만 2×2로 네 언어 펼치기
+ *  - 검색(한글·코드), 분류 칩, [📖 읽어보기](Python·C 칸), 코드 읽기 카드에서 온 [📚 다른 언어로는?]
  *
  * 데이터는 languages/dictionary.js 에 있어요.
  * ========================================================== */
@@ -18,7 +19,52 @@
   if (!B || !D || !App || !root) return;
   const { esc, josa } = B.util;
 
-  const st = { q: '', cat: 'all', built: false, langId: null };
+  const STORE = 'baekji-escape:dict:v1';
+  const st = {
+    q: '',
+    cat: 'all',
+    built: false,
+    appLang: null,     // 위에서 고른 언어 (바뀌면 왼쪽을 다시 맞춰요)
+    left: null,
+    right: null,
+    open: new Set(),   // [네 언어 모두 보기]를 펼친 카드 id
+  };
+
+  const langIds = () => D.langs.map((l) => l.id);
+  const labelOf = (id) => (D.langs.find((l) => l.id === id) || { label: id }).label;
+  const hasEngine = (id) => !!B.languages[id];
+
+  /* ---------- 비교 언어 고르기 + 기억하기 ---------- */
+  function loadPair() {
+    try { return JSON.parse(localStorage.getItem(STORE) || '{}') || {}; } catch (e) { return {}; }
+  }
+  function savePair() {
+    try { localStorage.setItem(STORE, JSON.stringify({ appLang: st.appLang, left: st.left, right: st.right })); } catch (e) { /* 저장 못 해도 괜찮아요 */ }
+  }
+  /** 기본 짝: Python ↔ C, C ↔ Python, 그 밖엔 첫 번째 다른 언어 */
+  function defaultRight(left) {
+    if (left === 'python') return 'c';
+    if (left === 'c') return 'python';
+    return langIds().find((id) => id !== left);
+  }
+  /** 위에서 고른 언어에 맞춰 왼쪽·오른쪽을 정해요 */
+  function syncPair() {
+    const app = App.get().lang.id;
+    const saved = loadPair();
+    const ok = (id) => langIds().includes(id);
+    if (saved.appLang === app && ok(saved.left) && ok(saved.right) && saved.left !== saved.right) {
+      // 같은 언어로 다시 왔으면 ⇄ 한 상태까지 그대로
+      st.left = saved.left;
+      st.right = saved.right;
+    } else {
+      st.left = app;
+      // 오른쪽은 사용자가 골랐던 비교 언어를 우선 (왼쪽과 같으면 기본값)
+      const want = ok(saved.right) && saved.right !== app ? saved.right : null;
+      st.right = want || defaultRight(app);
+    }
+    st.appLang = app;
+    savePair();
+  }
 
   /* ---------- 코드 색 구분 (1단계 엔진 그대로, 눌러지지는 않게) ---------- */
   const hlCache = new Map();
@@ -64,7 +110,8 @@
     const words = new Set(code.split(/[^a-z0-9_]+/).filter(Boolean));
     if (words.has(raw)) weak = Math.max(weak, 4);
     else if (/[^a-z0-9_가-힣\s]/.test(raw) && code.includes(raw)) weak = Math.max(weak, 4);
-    if (qn.length >= 2 && (norm(item.analogy).includes(qn) || norm(item.diff.join(' ')).includes(qn))) weak = Math.max(weak, 2);
+    const diffText = item.diff.map((x) => x.text).join(' ');
+    if (qn.length >= 2 && (norm(item.analogy).includes(qn) || norm(diffText).includes(qn))) weak = Math.max(weak, 2);
     return { strong, weak };
   }
   function visibleItems() {
@@ -89,7 +136,13 @@
           <span class="pr-small dict-sub">같은 기능, 다른 언어</span>
         </div>
         <p class="pr-intro">print · printf · cout · Console.WriteLine, 이름은 달라도 <b>모두 같은 일(화면에 출력)</b>을 해요.
-          한 언어를 배웠다면, 다음 언어는 <b>같은 기능의 다른 철자</b>를 익히면 돼요. 지금 고른 언어 칸이 맨 앞에 나와요.</p>
+          한 언어를 배웠다면, 다음 언어는 <b>같은 기능의 다른 철자</b>를 익히면 돼요.</p>
+        <div class="dict-pair" role="group" aria-label="비교할 두 언어">
+          <span class="dp-label">비교</span>
+          <span class="dp-left" aria-live="polite"></span>
+          <button type="button" class="btn-ghost dp-swap" title="왼쪽·오른쪽 바꾸기" aria-label="왼쪽 언어와 오른쪽 언어 바꾸기">⇄</button>
+          <label class="dp-right-wrap"><span class="sr-only">오른쪽 언어</span><select class="dp-right"></select></label>
+        </div>
         <div class="dict-tools">
           <label class="dict-search"><span aria-hidden="true">🔎</span>
             <input type="search" class="dict-q" placeholder="한글이나 코드로 찾아보세요 (예: 출력, printf, 반복, for)" aria-label="언어 사전 검색" autocomplete="off" spellcheck="false"></label>
@@ -103,6 +156,16 @@
   }
   const $ = (s) => root.querySelector(s);
 
+  function renderPair() {
+    const app = App.get().lang.id;
+    const leftNote = st.left === app ? '<small>위에서 고른 언어</small>' : (hasEngine(st.left) ? '' : '<small>미리보기</small>');
+    $('.dp-left').innerHTML = `<b>${esc(labelOf(st.left))}</b>${leftNote}`;
+    $('.dp-right').innerHTML = D.langs
+      .filter((l) => l.id !== st.left)
+      .map((l) => `<option value="${esc(l.id)}"${l.id === st.right ? ' selected' : ''}>${esc(l.label)}${hasEngine(l.id) ? '' : ' (미리보기)'}</option>`)
+      .join('');
+  }
+
   function renderChips() {
     const all = [{ id: 'all', label: '전체' }].concat(D.cats);
     $('.dict-chips').innerHTML = all.map((c) => {
@@ -111,64 +174,75 @@
     }).join('');
   }
 
-  function cellOrder() {
-    const cur = App.get().lang.id;
-    const ids = D.langs.map((l) => l.id);
-    return [cur].concat(ids.filter((id) => id !== cur)).filter((id) => ids.includes(id));
+  /** 언어 칸 하나 */
+  function cellHtml(item, id, side) {
+    const c = D.cell(item, id);
+    const engine = hasEngine(id);
+    const app = App.get().lang.id;
+    const read = engine && c && c.code
+      ? `<button type="button" class="dc-read${id === app ? ' cur' : ''}" data-read="${esc(item.id)}" data-lang="${esc(id)}" title="이 코드를 코드 읽기 탭으로 보내요">📖 읽어보기</button>`
+      : '';
+    const tag = id === app ? '<span class="dc-now">지금 언어</span>' : (engine ? '' : '<span class="dc-preview">미리보기 · 확장 예정</span>');
+    const code = c && c.code
+      ? `<pre class="dict-code${engine ? '' : ' plain'}" tabindex="0"><code>${engine ? highlight(c.code, id) : esc(c.code)}</code></pre>`
+      : '';
+    const note = c && c.note ? `<p class="dc-note">💬 ${esc(c.note)}</p>` : '';
+    const empty = !c ? '<p class="dc-note">이 언어 칸은 아직 준비 중이에요.</p>' : '';
+    return `<div class="dict-cell${side ? ' ' + side : ''}${id === app ? ' cur' : ''}${engine ? '' : ' preview'}">
+      <div class="dc-head"><b>${esc(labelOf(id))}</b>${tag}${read}</div>
+      ${code}${note}${empty}
+    </div>`;
   }
 
-  function cardHtml(item, order) {
-    const cur = App.get().lang.id;
+  function cardHtml(item) {
     const catLabel = (D.cats.find((c) => c.id === item.cat) || {}).label || '';
-    const cells = order.map((id) => {
-      const meta = D.langs.find((l) => l.id === id);
-      const c = D.cell(item, id);
-      const engine = !!B.languages[id];
-      const preview = !engine; // 하이라이트 엔진이 없는 언어 = 확장 예정 미리보기
-      const isCur = id === cur;
-      const code = c && c.code ? `<pre class="dict-code${engine ? '' : ' plain'}"><code>${engine ? highlight(c.code, id) : esc(c.code)}</code></pre>` : '';
-      const note = c && c.note ? `<p class="dc-note">💬 ${esc(c.note)}</p>` : '';
-      const empty = !c ? '<p class="dc-note">이 언어 칸은 아직 준비 중이에요.</p>' : '';
-      const read = engine && c && c.code
-        ? `<button type="button" class="${isCur ? 'btn-primary' : 'btn-ghost'} dc-read" data-read="${esc(item.id)}" data-lang="${esc(id)}">📖 이 코드 읽어보기</button>`
-        : '';
-      return `<div class="dict-cell${isCur ? ' cur' : ''}${preview ? ' preview' : ''}">
-        <div class="dc-head"><b>${esc(meta.label)}</b>${isCur ? '<span class="dc-now">지금 언어</span>' : ''}${preview ? '<span class="dc-preview">미리보기 · 확장 예정</span>' : ''}</div>
-        ${code}${note}${empty}
-        ${read ? `<div class="dc-actions">${read}</div>` : ''}
-      </div>`;
-    }).join('');
-    return `<article class="dict-card" id="dict-${esc(item.id)}" data-id="${esc(item.id)}">
+    const open = st.open.has(item.id);
+    const pair = [st.left, st.right];
+    const ids = open ? pair.concat(langIds().filter((id) => !pair.includes(id))) : pair;
+    const cells = ids.map((id, i) => cellHtml(item, id, !open ? (i === 0 ? 'left' : 'right') : '')).join('');
+    const diffs = D.diffFor(item, open ? langIds() : pair);
+    return `<article class="dict-card${open ? ' all4' : ''}" id="dict-${esc(item.id)}" data-id="${esc(item.id)}">
       <header class="dict-card-head">
         <h3><span class="dict-icon" aria-hidden="true">${esc(item.icon)}</span> ${esc(item.name)}</h3>
         <span class="dict-cat">${esc(catLabel)}</span>
       </header>
       <p class="dict-analogy">${esc(item.analogy)}</p>
       <div class="dict-cells">${cells}</div>
-      <div class="dict-diff"><b>🔍 차이 포인트</b><ul>${item.diff.map((d) => `<li>${esc(d)}</li>`).join('')}</ul></div>
+      <div class="dict-diff"><b>🔍 차이 포인트</b><ul>${diffs.map((x) => `<li>${esc(x.text)}</li>`).join('')}</ul></div>
+      <div class="dict-more"><button type="button" class="linkish" data-all="${esc(item.id)}" aria-expanded="${open}">${open ? '두 언어만 보기 ▴' : '네 언어 모두 보기 ▾'}</button></div>
     </article>`;
   }
 
   function renderList() {
     const list = visibleItems();
-    const order = cellOrder();
     const q = st.q.trim();
     $('.dict-count').textContent = q || st.cat !== 'all'
       ? `${D.items.length}개 중 ${list.length}개${q ? ` · '${q}' 검색` : ''}`
-      : `모두 ${D.items.length}개 항목`;
+      : `모두 ${D.items.length}개 항목 · ${labelOf(st.left)} ⇄ ${labelOf(st.right)}`;
     $('.dict-list').innerHTML = list.length
-      ? list.map((it) => cardHtml(it, order)).join('')
+      ? list.map((it) => cardHtml(it)).join('')
       : `<div class="dict-empty"><p><b>'${esc(q)}'</b>에 맞는 항목이 없어요.</p>
           <p class="pr-small">다른 말로 찾아보세요. 예) 출력 · 입력 · 반복 · if · 함수 · 길이${st.cat !== 'all' ? ' · 또는 분류를 [전체]로 바꿔 보세요' : ''}</p></div>`;
   }
 
   function render() {
     if (!st.built) shell();
-    st.langId = App.get().lang.id;
+    if (st.appLang !== App.get().lang.id || !st.left) syncPair();
+    renderPair();
     renderChips();
     const qi = $('.dict-q');
     if (qi.value !== st.q) qi.value = st.q;
     renderList();
+  }
+
+  /** 카드 하나만 다시 그리기 (펼치기/접기) */
+  function rerenderCard(id) {
+    const old = root.querySelector(`#dict-${CSS.escape(id)}`);
+    const item = D.byId.get(id);
+    if (!old || !item) return;
+    const tmp = document.createElement('div');
+    tmp.innerHTML = cardHtml(item);
+    old.replaceWith(tmp.firstElementChild);
   }
 
   /* ---------- 코드 읽기 카드에서 [📚 다른 언어로는?]로 왔을 때 ---------- */
@@ -184,7 +258,6 @@
       <button type="button" class="linkish" data-back>📖 코드 읽기로 돌아가기</button>`;
     const card = root.querySelector(`#dict-${CSS.escape(id)}`);
     if (!card) return;
-    // 화면이 그려진 다음에 스크롤해요
     requestAnimationFrame(() => {
       card.scrollIntoView({ block: 'start', behavior: 'smooth' });
       card.classList.remove('dict-flash');
@@ -204,6 +277,13 @@
       renderList();
     }, 120);
   });
+  root.addEventListener('change', (e) => {
+    if (!e.target.classList.contains('dp-right')) return;
+    st.right = e.target.value;
+    savePair();
+    renderPair();
+    renderList();
+  });
   root.addEventListener('keydown', (e) => {
     if (e.target.classList.contains('dict-q') && e.key === 'Escape' && e.target.value) {
       e.preventDefault();
@@ -213,12 +293,28 @@
     }
   });
   root.addEventListener('click', (e) => {
+    if (e.target.closest('.dp-swap')) {
+      [st.left, st.right] = [st.right, st.left];
+      savePair();
+      renderPair();
+      renderList();
+      return;
+    }
     const chip = e.target.closest('.dict-chip');
     if (chip) {
       st.cat = chip.dataset.cat;
       $('.dict-focus').hidden = true;
       renderChips();
       renderList();
+      return;
+    }
+    const all = e.target.closest('[data-all]');
+    if (all) {
+      const id = all.dataset.all;
+      if (st.open.has(id)) st.open.delete(id); else st.open.add(id);
+      rerenderCard(id);
+      const btn = root.querySelector(`#dict-${CSS.escape(id)} [data-all]`);
+      if (btn) btn.focus();
       return;
     }
     const rd = e.target.closest('[data-read]');
@@ -233,9 +329,9 @@
 
   function visible() { return App.getMode() === 'dict'; }
   document.addEventListener('baekji:mode', () => { if (visible()) render(); });
-  // 위에서 언어를 바꾸면 칸 순서를 다시 정해요 (코드를 칠 때마다 다시 그리진 않아요)
+  // 위에서 언어를 바꾸면 왼쪽 언어를 다시 맞춰요 (코드를 칠 때마다 다시 그리진 않아요)
   document.addEventListener('baekji:analyzed', () => {
-    if (visible() && st.langId !== App.get().lang.id) render();
+    if (visible() && st.appLang !== App.get().lang.id) render();
   });
   document.addEventListener('baekji:dict-focus', (e) => focusItem(e.detail.id, e.detail.word));
 
