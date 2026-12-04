@@ -89,8 +89,14 @@
     if (words.some((w) => w.includes(qn))) s = Math.max(s, 40);
     const al = (e.aliases || []).map(norm);
     if (al.includes(qn)) s = Math.max(s, 70);
-    if (al.some((a) => a.includes(qn) || (qn.length >= 2 && qn.includes(a) && a.length >= 2))) s = Math.max(s, 35);
-    if (qn.length >= 2 && norm(e.group).includes(qn)) s = Math.max(s, 20);
+    // 별칭 일부만 맞을 때: 두 글자 검색어는 띄어쓰기 단위로 딱 맞아야 해요 ('메모'가 '메모리'에 걸리지 않게)
+    const alWords = (e.aliases || []).flatMap((a) => String(a).toLowerCase().split(/\s+/));
+    const partial = qn.length >= 3 ? al.some((a) => a.includes(qn)) : alWords.includes(qn) || al.some((a) => a.startsWith(qn) && !/[가-힣]/.test(qn));
+    if (partial || (qn.length >= 2 && al.some((a) => a.length >= 2 && qn.includes(a)))) s = Math.max(s, 35);
+    // 분류 이름: 딱 맞으면(자료형·반복) 강하게, 일부만 맞으면(메모 ⊂ 메모리) 약하게
+    const groups = norm(e.group).split('·');
+    if (qn.length >= 2 && (groups.includes(qn) || norm(e.group) === qn)) s = Math.max(s, 40);
+    else if (qn.length >= 2 && norm(e.group).includes(qn)) s = Math.max(s, 20);
     if (qn.length >= 2 && /[가-힣]/.test(qn) && norm(D.info(e).mean + ' ' + (e.analogy || '')).includes(qn)) s = Math.max(s, 10);
     return s;
   }
@@ -99,9 +105,11 @@
     if (!d) return [];
     const byKind = d.entries.filter((e) => st.kind === 'all' || e.kind === st.kind);
     if (!st.q.trim()) return sorted(byKind);
-    return byKind
-      .map((e) => ({ e, s: score(e, st.q) }))
-      .filter((x) => x.s > 0)
+    const scored = byKind.map((e) => ({ e, s: score(e, st.q) })).filter((x) => x.s > 0);
+    // 단어·별칭으로 잘 맞는 게 있으면, 설명 속에 우연히 들어간 것(예: '메모' → '메모리')은 빼요
+    const best = scored.reduce((m, x) => Math.max(m, x.s), 0);
+    return scored
+      .filter((x) => best < 35 || x.s > 20)
       .sort((a, b) => b.s - a.s || D.sortKey(a.e).localeCompare(D.sortKey(b.e)))
       .map((x) => x.e);
   }

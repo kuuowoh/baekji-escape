@@ -99,6 +99,7 @@
     abs: { python: 'abs( )', c: 'abs( ) · fabs( )', cpp: 'std::abs( )', csharp: 'Math.Abs( )' },
     pow: { python: '** · pow( )', c: 'pow( )', cpp: 'std::pow( )', csharp: 'Math.Pow( )' },
     mod: { python: '%', c: '%', cpp: '%', csharp: '%' },
+    arith: { python: '+ - * / (/ 는 늘 소수)', c: '+ - * / (정수끼리 / 는 몫)', cpp: '+ - * / (정수끼리 / 는 몫)', csharp: '+ - * / (정수끼리 / 는 몫)' },
     plusEq: { python: '+=', c: '+= · ++', cpp: '+= · ++', csharp: '+= · ++' },
     inc: { python: '없어요 (i += 1)', c: '++', cpp: '++', csharp: '++' },
     try: { python: 'try', c: '없어요', cpp: 'try', csharp: 'try' },
