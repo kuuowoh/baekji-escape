@@ -42,12 +42,28 @@
   const isOpen = (n) => n === 1 || !!rec().done[n - 1] || !!rec().done[n];
   const keyOf = (s) => P.hashStr(s).toString(36);
 
+  /* ---------- 페이지 머리 (시안: 작은 코랄 제목 + 큰 제목 + 설명) ---------- */
+  function pageHead(title, sub, aside) {
+    return `<div class="page-head">
+      <div><p class="eyebrow">필사 연습</p><h2 class="page-title">${title}</h2><p class="page-sub">${sub}</p></div>
+      ${aside ? `<div class="page-aside-actions">${aside}</div>` : ''}
+    </div>`;
+  }
+  /** 지금 코드가 예제라면 그 이름으로 "구구단을 따라 써봐요" */
+  function practiceTitle() {
+    const { code, lang } = App.get();
+    const ex = (lang.examples || []).find((x) => x.code.trim() === code.trim());
+    if (!ex) return '코드를 한 줄씩 따라 써봐요';
+    const name = ex.title.replace(/^[①-⑳\d.\s]+/, '').trim();
+    return `${esc(name)}${josa(name, '을/를')} 따라 써봐요`;
+  }
+
   /* ---------- 준비: 재료가 바뀌었는지 보고 화면 그리기 ---------- */
   function prepare() {
     const { code, lang, result } = App.get();
     stopStage();
     if (!code.trim() || !result) {
-      root.innerHTML = `<section class="panel pr-panel"><div class="pr-empty">
+      root.innerHTML = pageHead('코드를 한 줄씩 따라 써봐요', '틀려도 괜찮아요. 지금 쓰는 자리를 바로 알려드려요.') + `<section class="panel pr-panel"><div class="pr-empty">
         <div class="big">✍️</div><p><b>아직 연습할 코드가 없어요.</b></p>
         <p>📖 코드 읽기에서 코드를 붙여넣거나, 위에서 예제를 골라주세요.</p>
         <button type="button" class="btn-primary" data-go-read>📖 코드 읽기로 가기</button></div></section>`;
@@ -70,9 +86,9 @@
 
   function renderRangePicker(total) {
     const def = Math.min(20, total);
-    root.innerHTML = `
+    root.innerHTML = pageHead(practiceTitle(), '틀려도 괜찮아요. 지금 쓰는 자리를 바로 알려드려요.') + `
       <section class="panel pr-panel"><div class="pr-range">
-        <h2>✍️ 필사 연습</h2>
+        <h3>연습할 범위 고르기</h3>
         <p>이 코드는 <b>${total}줄</b>이에요. 너무 길면 지치니까 <b>일부만</b> 연습해볼까요?</p>
         <div class="pr-range-row">
           <label><input type="number" id="rgFrom" min="1" max="${total}" value="1"> 번째 줄부터</label>
@@ -91,22 +107,17 @@
     const allDone = [1, 2, 3, 4].every((n) => rec().done[n]);
     const wrong = result.wrongLang ? B.languages[result.wrongLang] : null;
     root.innerHTML = `
-      <section class="panel pr-panel">
-        <div class="pr-head">
-          <div>
-            <h2>✍️ 필사 연습 <span class="pr-lang">${esc(lang.label)}</span></h2>
-            <p class="pr-sub">재료: 지금 입력창의 코드 · <b>${m.from + 1}~${m.to + 1}번째 줄</b>
+      <div class="pr-wrap">
+        ${pageHead(practiceTitle(), `틀려도 괜찮아요. 지금 쓰는 자리를 바로 알려드려요.<br><span class="pr-src">재료: 📖 코드 읽기의 ${esc(lang.label)} 코드 · <b>${m.from + 1}~${m.to + 1}번째 줄</b>
               ${ps.total > MAX_LINES ? '<button type="button" class="linkish" data-change-range>범위 바꾸기</button>' : ''}
-              · 다른 코드로 하려면 📖 코드 읽기에서 바꾸거나 예제를 고르세요.</p>
-          </div>
-          <button type="button" class="btn-ghost" data-reset>처음부터 다시</button>
-        </div>
+              · 다른 코드로 하려면 코드 읽기에서 바꾸거나 예제를 고르세요.</span>`,
+          '<button type="button" class="btn-ghost" data-reset>처음부터 다시</button>')}
         ${wrong ? `<div class="lang-banner"><span class="lb-text">🔎 <b>${esc(wrong.label)} 코드 같아요!</b> 언어가 맞아야 색과 채점이 정확해요.</span>
           <span class="lb-actions"><button type="button" class="btn-primary" data-switch-lang="${esc(wrong.id)}">${esc(wrong.label)}${josa(wrong.label, '으로/로')} 바꾸기</button></span></div>` : ''}
         ${allDone ? '<div class="pr-trophy">🏆 이 코드로 필사 4단계를 모두 끝냈어요! 다른 예제로도 도전해 보세요.</div>' : ''}
-        <ol class="stepper" id="prStepper">${stepperHtml()}</ol>
+        <div class="card stepper-card"><ol class="stepper" id="prStepper">${stepperHtml()}</ol></div>
         <div class="pr-stage" id="prStage"></div>
-      </section>`;
+      </div>`;
     startStage(ps.stage);
   }
 
@@ -116,9 +127,10 @@
       const open = isOpen(s.n);
       const cur = s.n === ps.stage;
       const cls = ['step-item', done ? 'done' : '', cur ? 'current' : '', open ? '' : 'locked'].join(' ');
-      return `<li class="${cls}"><button type="button" data-stage="${s.n}" ${open ? '' : 'aria-disabled="true"'} ${cur ? 'aria-current="step"' : ''}>
-        <span class="st-num">${done ? '✓' : open ? s.n : '🔒'}</span>
-        <span class="st-txt"><b>${s.title}</b><small>${s.sub}</small></span></button></li>`;
+      const status = cur ? '진행 중' : done ? '완료 ✓' : open ? '열려 있어요' : '아직 잠겨 있어요';
+      return `<li class="${cls}"><button type="button" data-stage="${s.n}" ${open ? '' : 'aria-disabled="true"'} ${cur ? 'aria-current="step"' : ''} title="${s.sub}">
+        <span class="st-num">${done && !cur ? '✓' : s.n}</span>
+        <span class="st-txt"><b>${s.title}</b><small>${status}</small></span></button></li>`;
     }).join('');
   }
 
@@ -134,6 +146,7 @@
     if (stepper) stepper.innerHTML = stepperHtml();
     const host = document.getElementById('prStage');
     if (!host) return;
+    host.dataset.stage = String(n); // ①은 카드가 따로 있고, ②③④는 큰 카드 하나에 담겨요
     const fn = [null, stage1, stage2, stage3, stage4][n];
     ps.cleanup = fn(host) || null;
   }
@@ -184,18 +197,22 @@
           ? '<br>🐍 <b>Python에선 들여쓰기도 문법이에요.</b> 줄 앞의 점(·) 개수만큼 스페이스를 치세요. (Tab 키 = 스페이스 4칸)'
           : '<br>줄 앞의 점(·)은 들여쓰기 칸이에요. (Tab 키 = 스페이스 4칸)'}</div>
       <div class="ty-layout">
-        <div class="ty-main">
+        <div class="ty-main card">
+          <div class="card-head">
+            <h3><span class="dot dot-green" aria-hidden="true"></span>한 글자씩 천천히 써보세요</h3>
+            <span class="ty-acc">정확도 <b>100%</b></span>
+          </div>
           <div class="ty-box">
             <div class="ty-gutter" aria-hidden="true" title="원본 코드의 줄 번호"></div>
             <div class="ty-wrap"><pre class="ty-ghost" aria-hidden="true"></pre><textarea class="ty-input" aria-label="따라 쓰기 입력창 — 원본을 보고 똑같이 쳐보세요"
               spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off"></textarea></div>
           </div>
+          <div class="ty-msg ty-guide" role="status" aria-live="polite"></div>
           <p class="pr-small ty-note">왼쪽 숫자는 <b>원본 코드의 줄 번호</b>예요. 메모 줄과 빈 줄은 빼고 따라 써요.</p>
-          <div class="ty-msg" role="status" aria-live="polite"></div>
         </div>
         <aside class="ty-side">
-          <div class="ty-now"></div>
-          <div class="ty-stats"></div>
+          <div class="ty-now card"></div>
+          <div class="ty-stats card"></div>
         </aside>
       </div>
       <div class="pr-result" hidden></div>`;
@@ -207,6 +224,7 @@
     const msgEl = host.querySelector('.ty-msg');
     const nowEl = host.querySelector('.ty-now');
     const statsEl = host.querySelector('.ty-stats');
+    const accEl = host.querySelector('.ty-acc b');
     const resultEl = host.querySelector('.pr-result');
 
     const st = { composing: false, compLine: -1, compCol: 0, wrong: new Set(), mistakes: {}, start: 0, done: false, curLine: 0, tick: null };
@@ -289,15 +307,17 @@
       if (!w) {
         const tl = target[st.curLine];
         const t = (typed[st.curLine] || '').replace(/\s+$/, '');
-        if (tl && t === tl.text) { msgEl.className = 'ty-msg good'; msgEl.innerHTML = st.curLine < target.length - 1 ? '👍 이 줄 완성! <b>Enter</b>로 다음 줄로 가요.' : '👍 마지막 줄까지 완성!'; return; }
-        msgEl.className = 'ty-msg'; msgEl.innerHTML = '';
+        if (tl && t === tl.text) { msgEl.className = 'ty-msg ty-guide good'; msgEl.innerHTML = st.curLine < target.length - 1 ? '👍 이 줄 완성! <b>Enter</b>로 다음 줄로 가요.' : '👍 마지막 줄까지 완성!'; return; }
+        // 틀린 게 없으면: 지금 커서가 있는 '다음 자리'가 어떤 종류인지 알려줘요 (시안의 아래 안내 바)
+        msgEl.className = 'ty-msg ty-guide';
+        msgEl.innerHTML = nextGuide(tl, Math.min(caret().col, tl ? tl.text.length : 0));
         return;
       }
       const wordTag = w.word && w.word.trim() ? `<b class="c-${w.cat === 'sym' ? 'op' : w.cat}">${esc(w.word.length > 20 ? w.word.slice(0, 18) + '…' : w.word)}</b>` : '';
       const word = wordTag ? wordTag + ' ' : '';
       if (w.fix) {
-        msgEl.className = 'ty-msg bad';
-        msgEl.innerHTML = '⌨️ ' + P.fixMessage(w.fix);
+        msgEl.className = 'ty-msg ty-guide bad';
+        msgEl.innerHTML = '<span class="tg-badge">⌨️ 입력</span><span class="tg-text">' + P.fixMessage(w.fix) + '</span>';
         return;
       }
       const want = w.expect && w.expect !== ' ' ? ` (이 자리 글자: <b>${esc(w.expect)}</b>)` : '';
@@ -313,26 +333,61 @@
         space: '␣ 띄어쓰기 자리예요. 원본과 띄어 쓴 곳이 같은지 확인해 보세요.',
         extra: '➕ 이 줄은 여기까지만 쓰면 돼요. 다 썼으면 <b>Enter</b>로 다음 줄로!',
       };
-      msgEl.className = 'ty-msg bad';
-      msgEl.innerHTML = M[w.cat] || M.sym;
+      msgEl.className = 'ty-msg ty-guide bad';
+      // 안내 바 모양 맞추기: 앞의 이모지 대신 분류 배지
+      const BADGE = { syntax: '문법', tool: '도구', name: '내 이름', value: '값', sym: '기호', indent: '들여쓰기', space: '띄어쓰기', extra: '끝' };
+      const k = BADGE[w.cat] ? w.cat : 'sym';
+      const text = (M[w.cat] || M.sym).replace(/^(🟦|🟪|🟨|🟩|🔣|␣|➕)\s*/u, '');
+      msgEl.innerHTML = `<span class="tg-badge k-${k}">${BADGE[k]}</span><span class="tg-text">${text}</span>`;
+    }
+
+    /** 다음에 칠 자리 안내: [분류 배지] range 자리예요. + 설명 — 배지는 그 자리의 실제 분류 */
+    function nextGuide(tl, col) {
+      if (!tl || col >= tl.text.length) return '<span class="tg-badge k-sym">끝</span><span class="tg-text"><b>이 줄은 다 썼어요.</b> <kbd>Enter</kbd>로 다음 줄로 가요.</span>';
+      let cat = tl.cats[col];
+      let word = (tl.words[col] || '').trim();
+      if (cat === 'space') { word = '띄어쓰기'; }
+      if (cat === 'indent') { word = '들여쓰기'; }
+      const G = {
+        syntax: ['문법', '외워야 하는 문법 단어라서 철자를 똑같이 써야 해요.'],
+        tool: ['도구', '미리 만들어진 도구라서 철자를 똑같이 써야 해요.'],
+        name: ['내 이름', '내가 지은 이름 자리예요. 지금은 똑같이 쓰고, ③ 바꿔 쓰기에서 마음대로 바꿔봐요.'],
+        value: ['값', '값 자리예요. 숫자·글자 하나까지 똑같이 써요.'],
+        sym: ['기호', '괄호·콜론·쉼표 같은 기호도 정확히 같아야 해요.'],
+        indent: ['들여쓰기', lang.id === 'python' ? 'Python에선 들여쓰기도 문법이에요. 점(·) 개수만큼 스페이스를 쳐요.' : '점(·) 개수만큼 스페이스를 쳐서 줄 시작 위치를 맞춰요.'],
+        space: ['띄어쓰기', '원본처럼 한 칸 띄어 써요.'],
+      };
+      const g = G[cat] || G.sym;
+      const label = word ? `<code>${esc(word.length > 20 ? word.slice(0, 18) + '…' : word)}</code> 자리예요.` : '이 자리예요.';
+      return `<span class="tg-badge k-${cat === 'sym' || !G[cat] ? 'sym' : cat}">${g[0]}</span><span class="tg-text"><b>${label}</b> ${g[1]}</span>`;
     }
 
     function showNow() {
       const tl = target[Math.min(st.curLine, target.length - 1)];
       const L = ps.mat.lines.find((x) => x.idx === tl.idx);
-      nowEl.innerHTML = `<div class="ty-now-head">✏️ 지금 쓰는 줄 · ${tl.no}번째 줄 <small>(원본 기준)</small></div>` +
-        (notesHtml(L) || '<p class="pr-small">이 줄은 따로 설명할 게 없어요. (괄호를 닫거나 묶음을 끝내는 줄 등)</p>');
+      nowEl.innerHTML = `<p class="eyebrow">지금 쓰는 줄 · ${tl.no}번째 줄 <small>(원본 기준)</small></p>
+        <div class="ty-now-notes">${L.notes && L.notes.length ? L.notes.map((n) => `<p>${n}</p>`).join('') : '<p class="pr-small">이 줄은 따로 설명할 게 없어요. (괄호를 닫거나 묶음을 끝내는 줄 등)</p>'}</div>
+        <div class="ty-now-line">${lineHtml(L)}</div>`;
     }
     function showStats() {
       const pct = Math.round(((st.correct || 0) / totalChars) * 100);
       const time = st.start ? fmtTime(Date.now() - st.start) : '0:00';
-      statsEl.innerHTML = `<div class="ty-bar"><span style="width:${pct}%"></span></div>
-        <div class="ty-nums"><span>진행 <b>${pct}%</b></span><span>틀린 글자 <b>${st.wrong.size}</b></span><span>⏱ <b>${time}</b></span></div>`;
+      const tried = (st.correct || 0) + st.wrong.size;
+      const acc = tried ? Math.max(0, Math.round((1 - st.wrong.size / tried) * 100)) : 100;
+      if (accEl) accEl.textContent = acc + '%';
+      statsEl.innerHTML = `<div class="ts-head"><span>전체 진행도</span><b>${pct}%</b></div>
+        <div class="ty-bar"><span style="width:${pct}%"></span></div>
+        <div class="ts-tiles">
+          <div><span aria-hidden="true">⏱</span><small>걸린 시간</small><b>${time}</b></div>
+          <div><span aria-hidden="true">🎯</span><small>정확도</small><b>${acc}%</b></div>
+          <div><span aria-hidden="true">✏️</span><small>틀린 글자</small><b>${st.wrong.size}</b></div>
+        </div>`;
     }
 
     function update(judgeNow) {
       st.curLine = Math.min(caret().line, target.length - 1);
-      if (judgeNow) judge();
+      // 한글 조합 중이 아니면 늘 판정해서 아래 안내 바(다음 자리 안내)를 새로 고쳐요
+      if (judgeNow || !st.composing) judge();
       render();
       showNow();
       showStats();
@@ -412,7 +467,7 @@
     });
     ta.addEventListener('paste', (e) => {
       e.preventDefault();
-      msgEl.className = 'ty-msg';
+      msgEl.className = 'ty-msg ty-guide';
       msgEl.innerHTML = '😉 따라 쓰기는 직접 쳐야 손에 익어요! 붙여넣기는 막아둘게요.';
     });
     const moveOnly = () => { if (!st.composing) update(false); };

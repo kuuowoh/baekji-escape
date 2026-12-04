@@ -81,41 +81,53 @@
     ds.langId = lang.id;
     const isPy = lang.id === 'python';
     const exs = D.examples[lang.id] || [];
+    const ext = isPy ? '.py' : '.c';
+    if (!ds.fileName || !ds.fileName.endsWith(ext)) ds.fileName = 'my_code' + ext;
     root.innerHTML = `
+      <div class="page-head">
+        <div><p class="eyebrow">힌트 디버깅</p><h2 class="page-title">정답보다 찾는 순서를 배워요</h2>
+          <p class="page-sub">전공자도 오류를 한 번에 맞히지 않아요. 순서대로 좁혀가요.</p></div>
+        <div class="page-aside-actions">
+          <label class="select-wrap"><span class="sr-only">버그 예제</span>
+            <select class="dbg-ex" aria-label="버그 예제 고르기">
+              <option value="">🐞 버그 예제 고르기…</option>
+              ${exs.map((e, i) => `<option value="${i}">${esc(e.title)}</option>`).join('')}
+            </select></label>
+        </div>
+      </div>
       <div class="dbg-layout">
         <section class="panel dbg-main">
-          <div class="dbg-head">
-            <h2>🧩 힌트 디버깅 <span class="pr-lang">${esc(lang.label)}</span></h2>
-            <label class="select-wrap"><span class="sr-only">버그 예제</span>
-              <select class="dbg-ex" aria-label="버그 예제 고르기">
-                <option value="">🐞 버그 예제 고르기…</option>
-                ${exs.map((e, i) => `<option value="${i}">${esc(e.title)}</option>`).join('')}
-              </select></label>
+          <div class="card-head">
+            <h3><span class="dot dot-green" aria-hidden="true"></span>고쳐볼 코드 <span class="pr-lang">${esc(lang.label)}</span></h3>
+            <span class="file-tag">${esc(ds.fileName)}</span>
           </div>
           <div class="dbg-langbanner"></div>
-          <p class="pr-intro dbg-note">${isPy
-            ? '정답 코드를 주는 대신, <b>전공자가 에러를 고치는 순서</b>를 한 단계씩 따라가요. <b>▶ 실행</b>을 누르면 브라우저 안에서 진짜로 실행해요.'
+          <p class="dbg-note">${isPy
+            ? '정답 코드를 주는 대신, <b>전공자가 에러를 고치는 순서</b>를 한 단계씩 따라가요. <b>실행해보기</b>를 누르면 브라우저 안에서 진짜로 실행해요.'
             : '🔍 <b>C는 브라우저에서 실행하지 않고 코드만 보고</b> 힌트를 줘요. 진짜 컴파일러가 했을 법한 말도 같이 보여드릴게요.'}
-            <br>재료는 📖 코드 읽기 입력창의 코드와 같아요. 여기서 고치면 그쪽도 같이 바뀌어요.</p>
+            재료는 📖 코드 읽기 입력창의 코드와 같아요. 여기서 고치면 그쪽도 같이 바뀌어요.</p>
           <div class="dbg-editor">
             <div class="dbg-gutter" aria-hidden="true"></div>
             <div class="dbg-edwrap"><div class="dbg-hl" hidden></div>
               <textarea class="dbg-code" aria-label="디버깅할 코드" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off"></textarea></div>
           </div>
           ${isPy ? `<div class="dbg-io">
-            <label>⌨️ <b>입력값 미리 적기</b> <small>input()이 한 줄씩 차례로 읽어요</small>
-              <textarea class="dbg-inputs" rows="3" spellcheck="false" placeholder="예) 17"></textarea></label>
-            <label>🎯 <b>내가 기대한 결과</b> <small>(선택) 적어두면 실제 결과와 비교해요</small>
-              <textarea class="dbg-expected" rows="3" spellcheck="false" placeholder="예) 합계: 247"></textarea></label>
+            <details class="io-fold io-inputs"><summary>입력값 미리 적기</summary>
+              <label><small>input()이 한 줄씩 차례로 읽어요</small>
+              <textarea class="dbg-inputs" rows="3" spellcheck="false" placeholder="예) 17"></textarea></label></details>
+            <details class="io-fold io-expected"><summary>내가 기대한 결과</summary>
+              <label><small>(선택) 적어두면 실제 결과와 비교해요</small>
+              <textarea class="dbg-expected" rows="3" spellcheck="false" placeholder="예) 합계: 247"></textarea></label></details>
           </div>` : ''}
           <div class="dbg-actions">
-            ${isPy ? '<button type="button" class="btn-primary dbg-run">▶ 실행</button>' : '<button type="button" class="btn-primary dbg-run">🔍 코드 점검하기</button>'}
+            <button type="button" class="btn-coral wide dbg-run">${isPy ? '<span aria-hidden="true">▷</span> 실행해보기' : '<span aria-hidden="true">🔍</span> 점검하기'}</button>
             <span class="dbg-status" role="status" aria-live="polite"></span>
           </div>
           <div class="dbg-out" aria-live="polite"></div>
         </section>
         <aside class="dbg-side">
           <div class="panel dbg-steps"></div>
+          <div class="dbg-ladders"></div>
         </aside>
       </div>`;
     const ed = editor();
@@ -196,18 +208,30 @@
     const cur = currentStep();
     const defs = stepDefs();
     box.innerHTML = `
-      <h3>👩‍💻 전공자의 디버깅 순서</h3>
+      <h3 class="eyebrow">전공자의 디버깅 순서</h3>
       <p class="pr-small">${ds.mode ? '에러가 나면 늘 이 순서로! 이 순서가 손에 붙으면 백지 탈출이에요 🎓' : '먼저 코드를 실행(점검)해 보세요. 에러가 나면 이 순서대로 같이 따라가요.'}</p>
       <ol class="ds-list">${defs.map((s, i) => {
         const done = ds.steps[i];
         const now = i === cur;
-        return `<li class="ds-item${done ? ' done' : ''}${now ? ' current' : ''}">
+        const later = !done && !now && (cur === -1 || i > cur);
+        return `<li class="ds-item${done ? ' done' : ''}${now ? ' current' : ''}${later ? ' later' : ''}">
           <span class="ds-num">${done ? '✓' : i + 1}</span>
-          <span class="ds-txt"><b>${s.title}</b><small>${s.sub}</small></span>
+          <span class="ds-txt"><b>${s.title}</b><small>${later && cur !== -1 ? '앞 단계 다음에 열려요' : s.sub}</small></span>
           ${ds.mode && !done ? `<button type="button" class="linkish" data-step="${i}">${now ? '지금 해보기 ▶' : '해보기'}</button>` : ''}
         </li>`;
       }).join('')}</ol>
       <div class="ds-stats">🏅 스스로 해결 <b>${stats.self}</b>번 · 해결 <b>${stats.solved}</b>번</div>`;
+    renderLadders();
+  }
+  /** 오른쪽 아래 '힌트 사다리' 카드들 (Python은 하나, C는 문제마다 하나) */
+  function renderLadders() {
+    const box = $('.dbg-ladders');
+    if (!box) return;
+    const items = ds.current ? [[ds.current, 'py']] : ds.cList.map((it, i) => [it, i]);
+    box.innerHTML = items.length && ds.mode
+      ? items.map(([it, idx]) => ladderHtml(it, idx, items.length > 1 ? Number(idx) + 1 : 0)).join('')
+      : `<div class="ladder idle"><div class="lad-head"><span class="eyebrow">힌트 사다리</span><span class="lad-count">0 / 4</span></div>
+          <p class="lad-idle">${ds.langId === 'c' ? '점검하기' : '실행해보기'}를 눌러 문제가 나오면, 여기서 힌트가 <b>한 칸씩</b> 열려요. 답은 맨 마지막에만 나와요.</p></div>`;
   }
   function markStep(i) {
     for (let k = 0; k <= i; k++) ds.steps[k] = true;
@@ -227,7 +251,7 @@
       else App.toast('문법 에러는 실행 전에 멈춰서, 확인할 상자 값이 없어요. 다음 단계로 가요!');
     } else if (i === 3) {
       if (lad && lad.line) focusLine(lad.line); else editor().focus();
-      App.toast(ds.langId === 'c' ? '고친 뒤 🔍 코드 점검하기를 다시 눌러보세요.' : '고친 뒤 ▶ 실행을 다시 눌러보세요.');
+      App.toast(ds.langId === 'c' ? '고친 뒤 🔍 점검하기를 다시 눌러보세요.' : '고친 뒤 ▷ 실행해보기를 다시 눌러보세요.');
       ds.steps[3] = false; markStep(2);
       return;
     }
@@ -241,20 +265,21 @@
   }
 
   /* ---------- 힌트 사다리 ---------- */
-  function ladderHtml(item, idx) {
+  function ladderHtml(item, idx, no) {
     const L = item.ladder;
     const k = item.opened;
-    const steps = L.hints.map((h, i) => (i < k
-      ? `<li class="lad-hint${i === 3 ? ' answer' : ''}"><div class="lad-label">힌트 ${i + 1} · ${h.label}</div><div class="lad-body">${h.html}</div></li>`
-      : `<li class="lad-locked">🔒 힌트 ${i + 1} · ${h.label}</li>`)).join('');
-    const btn = k < 4
-      ? `<button type="button" class="btn-primary" data-next-hint="${idx}">${k === 3 ? '🔓 답 공개 (힌트 4/4)' : `💡 다음 힌트 보기 (${k + 1}/4)`}</button>`
-      : `<span class="pr-small">힌트를 다 열었어요. 고친 뒤 다시 ${L.verb === '점검' || ds.langId === 'c' ? '점검' : '실행'}해 보세요!</span>`;
+    const opened = L.hints.slice(0, k).map((h, i) => `<li class="lad-hint${i === 3 ? ' answer' : ''}${i === k - 1 ? ' latest' : ''}">
+        <div class="lad-label">힌트 ${i + 1} · ${h.label}</div><div class="lad-body">${h.html}</div></li>`).join('');
+    const next = k < 4 ? L.hints[k] : null;
+    const btn = next
+      ? `<button type="button" class="btn-ladder" data-next-hint="${idx}">${k === 3 ? '답 공개' : k === 0 ? '첫 힌트 보기' : '다음 힌트'} <span aria-hidden="true">→</span></button>`
+      : `<p class="pr-small lad-done">힌트를 다 열었어요. 고친 뒤 다시 ${L.verb === '점검' || ds.langId === 'c' ? '점검' : '실행'}해 보세요!</p>`;
     return `<div class="ladder" data-ladder="${idx}">
-      <div class="lad-head"><b>🪜 힌트 사다리</b><span class="lad-title">${esc(L.title)}</span><span class="lad-count">힌트 ${k}/4</span></div>
-      <p class="pr-small">먼저 스스로 찾아보고, 막히면 한 칸씩 열어보세요. 답은 맨 마지막에만 나와요.</p>
-      <ol class="lad-list">${steps}</ol>
-      <div class="lad-actions">${btn}</div>
+      <div class="lad-head"><span class="eyebrow">힌트 사다리${no ? ` ${no}` : ''}</span><span class="lad-count">${k} / 4</span></div>
+      <p class="lad-title">${L.line ? `<span class="is-line">${L.line}번째 줄</span> ` : ''}${esc(L.title)}</p>
+      ${k ? `<ol class="lad-list">${opened}</ol>` : '<p class="lad-idle">먼저 스스로 찾아보고, 막히면 한 칸씩 열어보세요. 답은 맨 마지막에만 나와요.</p>'}
+      ${next ? `<p class="lad-next">다음: 힌트 ${k + 1} · ${next.label}</p>` : ''}
+      ${btn}
     </div>`;
   }
   function openHint(idx) {
@@ -265,10 +290,9 @@
     ds.sessionHints++;
     if (item.opened === 1) markStep(1);
     if (item.opened === 3) markStep(2);
-    const el = root.querySelector(`[data-ladder="${idx}"]`);
-    if (el) {
-      el.outerHTML = ladderHtml(item, idx);
-      const fresh = root.querySelector(`[data-ladder="${idx}"]`);
+    renderLadders();
+    const fresh = root.querySelector(`[data-ladder="${idx}"]`);
+    if (fresh) {
       const last = fresh.querySelectorAll('.lad-hint');
       if (last.length) { last[last.length - 1].scrollIntoView({ block: 'nearest', behavior: 'smooth' }); flash(last[last.length - 1]); }
     }
@@ -350,7 +374,7 @@
     }
     ds.offline = false;
     status.innerHTML = '<span class="spin"></span> 실행 중… (3초가 넘으면 멈춰요)';
-    if (!o.trace) out.innerHTML = `<div class="dbg-block"><h4>🖥️ 화면 출력</h4><pre class="dbg-stdout live"></pre></div>`;
+    if (!o.trace) out.innerHTML = `<div class="dbg-block console"><h4>실행 결과 <small>화면 출력</small></h4><pre class="dbg-stdout live"></pre></div>`;
     const live = out.querySelector('.dbg-stdout.live');
     let shown = 0;
     const r = await ds.runner.run(code, inputs, {
@@ -376,7 +400,7 @@
     if (list.length) noteProblem(editor().value);
     $('.dbg-out').innerHTML = `
       <div class="dbg-block warnbox"><b>📡 파이썬 엔진을 불러오지 못했어요.</b> 인터넷 연결을 확인해 주세요. 그동안 <b>코드만 보고</b> 힌트를 드릴게요.
-        <p class="pr-small">${/worker/.test(msg) ? '이 브라우저에서는 백그라운드 실행(Web Worker)을 쓸 수 없어요.' : '연결되면 ▶ 실행을 다시 눌러보세요.'}</p></div>
+        <p class="pr-small">${/worker/.test(msg) ? '이 브라우저에서는 백그라운드 실행(Web Worker)을 쓸 수 없어요.' : '연결되면 ▷ 실행해보기를 다시 눌러보세요.'}</p></div>
       ${list.length ? list.map((it, i) => problemCard(it, i)).join('') : '<div class="dbg-block">코드만 봐서는 문제를 찾지 못했어요. 인터넷이 연결되면 실제로 실행해서 확인할 수 있어요.</div>'}`;
     if (list[0]) highlightLine(list[0].ladder.line, false);
     renderSteps();
@@ -389,14 +413,14 @@
 
     // 1) 에러 없음
     if (r.ok) {
-      let html = `<div class="dbg-block"><h4>🖥️ 화면 출력</h4>${stdoutHtml(r.stdout, r.cut)}</div>`;
+      let html = `<div class="dbg-block console"><h4>실행 결과 <small>화면 출력</small></h4>${stdoutHtml(r.stdout, r.cut)}</div>`;
       if (expected.trim()) {
         const d = D.diffOutput(expected, r.stdout);
         if (!d.same) {
           const L = D.wrongResultLadder(code, expected, r.stdout);
           setProblem(L, 'wrong', code);
           html += diffHtml(d) + `<div class="dbg-block"><button type="button" class="btn-ghost trace-btn" data-trace>🔎 반복문 안에 print 넣어서 실행해 보기</button>
-            <p class="pr-small">전공자는 결과가 이상하면 중간중간 상자 값을 print로 찍어봐요. 내 코드는 바꾸지 않고, 임시로 한 줄 넣어 실행해요.</p></div>` + ladderHtml(ds.current, 'py');
+            <p class="pr-small">전공자는 결과가 이상하면 중간중간 상자 값을 print로 찍어봐요. 내 코드는 바꾸지 않고, 임시로 한 줄 넣어 실행해요.</p></div>`;
           out.innerHTML = html;
           highlightLine(L.line, false);
           renderSteps();
@@ -413,11 +437,10 @@
     if (r.timeout) {
       const L = D.timeoutLadder(code);
       setProblem(L, 'timeout', code);
-      out.innerHTML = `<div class="dbg-block"><h4>🖥️ 화면 출력 <small>(멈추기 전까지)</small></h4>${stdoutHtml(r.stdout, false)}</div>
+      out.innerHTML = `<div class="dbg-block console"><h4>실행 결과 <small>멈추기 전까지 화면 출력</small></h4>${stdoutHtml(r.stdout, false)}</div>
         <div class="dbg-block err dbg-msg"><h4>⏱ 3초가 지나도 끝나지 않아서 멈췄어요</h4>
           <p>프로그램이 스스로 끝나지 않으면 컴퓨터는 영원히 기다려요. <b>끝나지 않는 반복(무한 루프)</b>일 수 있어요.</p></div>
-        <div class="dbg-block"><button type="button" class="btn-ghost trace-btn" data-trace>🔎 반복문 안에 print 넣어서 실행해 보기</button></div>
-        ${ladderHtml(ds.current, 'py')}`;
+        <div class="dbg-block"><button type="button" class="btn-ghost trace-btn" data-trace>🔎 반복문 안에 print 넣어서 실행해 보기</button></div>`;
       highlightLine(L.line, false);
       renderSteps();
       return;
@@ -433,11 +456,10 @@
     setProblem(L, 'error', code);
     ds.lastErr = r;
     out.innerHTML = `
-      <div class="dbg-block"><h4>🖥️ 화면 출력</h4>${stdoutHtml(r.stdout, r.cut)}</div>
+      <div class="dbg-block console"><h4>실행 결과 <small>화면 출력</small></h4>${stdoutHtml(r.stdout, r.cut)}</div>
       <div class="dbg-block err"><h4>🚨 에러 메시지 <small>(파이썬이 보여주는 진짜 모습)</small></h4>
         <pre class="tb">${tracebackHtml(r)}</pre>${guideHtml(r, L)}</div>
-      ${localsHtml(r, L)}
-      ${ladderHtml(ds.current, 'py')}`;
+      ${localsHtml(r, L)}`;
     if (r.type === 'SyntaxError' || r.type === 'IndentationError' || r.type === 'InputEnd') { /* 상자 값 단계는 상황에 따라 */ }
     highlightLine(L.line, false);
     renderSteps();
@@ -519,7 +541,7 @@
       <h4><span class="is-line">${L.line}번째 줄</span> ${esc(L.title)}</h4>
       ${L.compiler ? `<div class="cmp-box"><span class="pr-small">💬 진짜 C 컴파일러라면 이렇게 말할 거예요</span><pre class="tb"><span class="tb-line">${L.line}:</span> <span class="tb-last">${esc(L.compiler)}</span></pre></div>` : ''}
       ${L.compilerNote ? `<p class="pr-small">${L.compilerNote}</p>` : ''}
-      ${ladderHtml(item, i)}
+      <p class="pr-small">👉 오른쪽 <b>힌트 사다리 ${i + 1}</b>에서 한 칸씩 열어보세요.</p>
     </div>`;
   }
   function checkC() {
@@ -570,16 +592,20 @@
   root.addEventListener('change', (e) => {
     if (!e.target.classList.contains('dbg-ex') || e.target.value === '') return;
     const ex = D.examples[ds.langId][Number(e.target.value)];
+    e.target.dataset.last = e.target.value;
     e.target.value = '';
     ds.selfEdit = true;
     App.setCode(ex.code);
     ds.selfEdit = false;
+    langBanner(); // 새 예제 기준으로 '다른 언어 같아요' 안내를 다시 판단해요
     editor().value = ex.code;
     fitEditor();
-    if ($('.dbg-inputs')) $('.dbg-inputs').value = ex.inputs || '';
-    if ($('.dbg-expected')) $('.dbg-expected').value = ex.expected || '';
+    if ($('.dbg-inputs')) { $('.dbg-inputs').value = ex.inputs || ''; $('.io-inputs').open = !!ex.inputs; }
+    if ($('.dbg-expected')) { $('.dbg-expected').value = ex.expected || ''; $('.io-expected').open = !!ex.expected; }
+    ds.fileName = 'buggy_' + (Number(e.target.dataset.last || 0) + 1) + (ds.langId === 'c' ? '.c' : '.py');
+    if ($('.file-tag')) $('.file-tag').textContent = ds.fileName;
     forgetProblem();
-    $('.dbg-out').innerHTML = `<div class="dbg-block">🐞 <b>${esc(ex.title)}</b> 예제를 불러왔어요. ${ds.langId === 'c' ? '🔍 코드 점검하기' : '▶ 실행'}을 눌러보세요.</div>`;
+    $('.dbg-out').innerHTML = `<div class="dbg-block">🐞 <b>${esc(ex.title)}</b> 예제를 불러왔어요. ${ds.langId === 'c' ? '🔍 점검하기' : '▷ 실행해보기'}를 눌러보세요.</div>`;
     clearProblem();
   });
   function run() { if (ds.langId === 'c') checkC(); else runPython(); }

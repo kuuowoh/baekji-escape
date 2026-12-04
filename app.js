@@ -35,14 +35,22 @@
     view: $('#codeView'),
     pop: $('#popover'),
     toast: $('#toast'),
+    pageTitle: $('#pageTitle'),
+    gutter: $('#inputGutter'),
+    analyzeBtn: $('#analyzeBtn'),
+    exampleBtn: $('#exampleBtn'),
+    exampleMenu: $('#exampleMenu'),
+    langLabel: $('#langLabel'),
+    resultPanel: $('#resultPanel'),
   };
+  const MODE_TITLE = { read: '코드 읽기', practice: '필사 연습', debug: '힌트 디버깅', dict: '언어 사전' };
 
   const LEGEND = [
-    { cat: 'syntax', label: '문법', sub: '외워야 해요', icon: '🟦' },
-    { cat: 'tool', label: '미리 만들어진 도구', sub: '외워야 해요 · 문법은 아님', icon: '🟪' },
-    { cat: 'name', label: '내가 지은 이름', sub: '마음대로 바꿔도 돼요', icon: '🟨' },
-    { cat: 'value', label: '값', sub: '숫자 · 글자', icon: '🟩' },
-    { cat: 'comment', label: '메모', sub: '컴퓨터는 안 읽어요', icon: '⬜' },
+    { cat: 'syntax', label: '문법', short: '문법', sub: '외워야 해요', icon: '🟦' },
+    { cat: 'tool', label: '미리 만들어진 도구', short: '도구', sub: '외워야 해요 · 문법은 아님', icon: '🟪' },
+    { cat: 'name', label: '내가 지은 이름', short: '내 이름', sub: '마음대로 바꿔도 돼요', icon: '🟨' },
+    { cat: 'value', label: '값', short: '값', sub: '숫자 · 글자', icon: '🟩' },
+    { cat: 'comment', label: '메모', short: '메모', sub: '컴퓨터는 안 읽어요', icon: '⬜' },
   ];
   const CAT_META = {
     syntax: { label: '문법', icon: '🟦', note: '언어가 정해 둔 단어라 철자 그대로 외워서 써야 해요. 이름으로는 쓸 수 없어요.' },
@@ -164,6 +172,11 @@
     el.practiceView.hidden = mode !== 'practice';
     el.debugView.hidden = mode !== 'debug';
     if (el.dictView) el.dictView.hidden = mode !== 'dict';
+    if (el.pageTitle) el.pageTitle.textContent = MODE_TITLE[mode] || '';
+    document.body.dataset.mode = mode;
+    // 휴대폰은 페이지 전체가 스크롤돼서, 화면을 바꾸면 맨 위부터 보여줘요
+    if (!quiet && window.matchMedia('(max-width: 860px)').matches) window.scrollTo(0, 0);
+    closeExampleMenu();
     closePopover();
     if (mode !== 'read') hideToast(); // 필사·디버깅·사전 화면의 안내 칸을 가리지 않게
     if (!quiet) saveStore();
@@ -198,7 +211,35 @@
     renderCode(r);
     const code = el.input.value;
     const lines = code ? code.split('\n').length : 0;
-    el.status.textContent = code ? `${lines}줄 · ${code.length}글자 · 쓰는 즉시 분석돼요` : '쓰는 즉시 오른쪽에서 분석돼요';
+    el.status.textContent = code ? `${lines}줄 · ${code.length}글자` : '쓰는 즉시 분석돼요';
+    if (el.langLabel) el.langLabel.textContent = lang().label;
+    syncGutter();
+  }
+
+  /* ---------- 입력창 줄 번호 ---------- */
+  const ED_LH = 26; // style.css 의 #codeInput line-height 와 같아야 해요
+  function syncGutter() {
+    if (!el.gutter) return;
+    const n = Math.max(el.input.value.split('\n').length, Math.ceil(el.input.clientHeight / ED_LH));
+    if (el.gutter.childElementCount !== n) {
+      el.gutter.innerHTML = Array.from({ length: n }, (_, i) => `<div>${i + 1}</div>`).join('');
+    }
+    el.gutter.scrollTop = el.input.scrollTop;
+  }
+
+  /* ---------- [예제] 메뉴 (위쪽 '예제 불러오기'와 같은 목록) ---------- */
+  function openExampleMenu() {
+    const L = lang();
+    el.exampleMenu.innerHTML = L.examples.map((ex, i) => `<button type="button" role="menuitem" data-ex="${i}">${esc(ex.title)}</button>`).join('');
+    el.exampleMenu.hidden = false;
+    el.exampleBtn.setAttribute('aria-expanded', 'true');
+    const first = el.exampleMenu.querySelector('button');
+    if (first) first.focus();
+  }
+  function closeExampleMenu() {
+    if (!el.exampleMenu || el.exampleMenu.hidden) return;
+    el.exampleMenu.hidden = true;
+    el.exampleBtn.setAttribute('aria-expanded', 'false');
   }
 
   /** 다른 언어 코드처럼 보이면 알려주는 배너 */
@@ -220,9 +261,8 @@
     const counts = r ? r.counts : {};
     el.legend.innerHTML = LEGEND.map((g) => `
       <button type="button" class="lg lg-${g.cat}" data-cat="${g.cat}" aria-pressed="${state.focus === g.cat}"
-        title="누르면 ${g.label}만 진하게 보여요">
-        <span class="sw" aria-hidden="true"></span>
-        <span class="lt"><b>${g.label}<span class="cnt">${counts[g.cat] || 0}</span></b><small>${g.sub}</small></span>
+        title="${g.label} — ${g.sub}. 누르면 ${g.label}만 진하게 보여요" aria-label="${g.label} ${counts[g.cat] || 0}개 — 누르면 이것만 진하게 보여요">
+        <span class="lg-lb">${g.short}</span><span class="cnt">${counts[g.cat] || 0}</span>
       </button>`).join('');
   }
 
@@ -359,6 +399,7 @@
     el.view.querySelectorAll(`[data-t="${i}"]`).forEach((n) => n.classList.add('active'));
     state.popTokIndex = i;
     el.pop.innerHTML = (extraTop || '') + cardHtml(r, t);
+    el.pop.dataset.cat = t.cat;
     el.pop.hidden = false;
     placePopover(anchor);
     el.pop.focus({ preventScroll: true });
@@ -400,7 +441,7 @@
     const D = B.dictionary;
     const entry = D && D.find(r.lang.id, t);
     if (!entry) return '';
-    return `<div class="pop-dict"><button type="button" class="linkish" data-dict="${esc(entry.key)}">📚 사전에서 보기</button> <span class="pop-small">${esc(r.lang.label)} 사전의 <code>${esc(entry.word)}</code> — 모양·예·주의·다른 언어로는</span></div>`;
+    return `<div class="pop-dict"><button type="button" class="pop-dict-link" data-dict="${esc(entry.key)}"><span aria-hidden="true">📖</span> 사전에서 자세히 보기</button> <span class="pop-small">${esc(r.lang.label)} 사전의 <code>${esc(entry.word)}</code> — 모양·예·주의·다른 언어로는</span></div>`;
   }
 
   function cardBody(r, t) {
@@ -445,16 +486,13 @@
     if (!e) return '';
     // 같은 글자지만 다른 쪽(칸 이름 ↔ 일반 이름)에 있는 이름
     const twin = r.names.get(e.isField ? e.name : '.' + e.name);
-    let html = '<p class="pop-lead">이 이름은 코드를 쓴 사람이 지은 거예요. 마음대로 바꿔도 돼요!</p>';
-    html += `<p class="pop-desc">${esc(ROLE_LABEL[e.role] || ROLE_LABEL.unknown)}</p>`;
-    html += '<ul class="pop-stats">';
-    if (e.defined) {
-      html += `<li>📍 <b>${e.first.line + 1}번째 줄</b>에서 처음 생겼어요 (이름표를 붙인 곳) <button type="button" class="linkish" data-goto="${e.first.line}">그 줄 보기</button></li>`;
-    } else {
-      html += '<li>📍 이 코드 안에서는 이름표를 붙인 곳이 안 보여요.</li>';
-    }
-    html += `<li>🔁 이 코드에서 모두 <b>${e.count}번</b> 쓰였어요.</li>`;
-    html += '</ul>';
+    let html = `<p class="pop-desc">${esc(ROLE_LABEL[e.role] || ROLE_LABEL.unknown)}</p>`;
+    // 노란 상자: 마음대로 바꿔도 돼요 + 처음·사용 횟수
+    html += `<div class="pop-free">
+      <b>마음대로 바꿔도 돼요!</b>
+      <span class="pf-stats">${e.defined ? `처음: <button type="button" class="pf-line" data-goto="${e.first.line}" title="그 줄 보기">${e.first.line + 1}줄</button> · ` : ''}사용: ${e.count}번</span>
+    </div>`;
+    html += '<p class="pop-small">이 이름은 코드를 쓴 사람이 지은 거예요. 같은 뜻이면 다른 이름으로 바꿔도 프로그램은 똑같이 돌아가요.</p>';
     if (twin) {
       html += e.isField
         ? `<p class="pop-small">💡 점(.) 뒤의 <b>칸 이름</b>이에요. 같은 글자의 일반 이름 '${esc(e.name)}'(${twin.count}번)과는 다른 이름표라 따로 세고, 따로 바뀌어요.</p>`
@@ -466,8 +504,9 @@
       return html;
     }
     html += `
-      <form class="rename" data-old="${esc(e.key)}" novalidate>
-        <label for="renameInput">✏️ 이름 바꿔보기</label>
+      <button type="button" class="btn-name" data-rename-open aria-expanded="false" aria-controls="renameForm">✏️ 이름 바꿔보기</button>
+      <form class="rename" id="renameForm" data-old="${esc(e.key)}" novalidate hidden>
+        <label for="renameInput">새 이름</label>
         <div class="rn-row">
           <input id="renameInput" value="${esc(e.name)}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="renameHint renameMsg">
           <button type="submit" class="btn-primary">바꾸기</button>
@@ -681,6 +720,42 @@
       }
     });
 
+    if (el.exampleBtn) {
+      el.exampleBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        if (el.exampleMenu.hidden) openExampleMenu(); else closeExampleMenu();
+      });
+      el.exampleMenu.addEventListener('click', (ev) => {
+        const b = ev.target.closest('[data-ex]');
+        if (!b) return;
+        closeExampleMenu();
+        el.example.value = b.dataset.ex;
+        el.example.dispatchEvent(new Event('change'));
+      });
+      el.exampleMenu.addEventListener('keydown', (ev) => {
+        const items = [...el.exampleMenu.querySelectorAll('button')];
+        const k = items.indexOf(document.activeElement);
+        if (ev.key === 'Escape') { closeExampleMenu(); el.exampleBtn.focus(); }
+        if (ev.key === 'ArrowDown') { ev.preventDefault(); (items[k + 1] || items[0]).focus(); }
+        if (ev.key === 'ArrowUp') { ev.preventDefault(); (items[k - 1] || items[items.length - 1]).focus(); }
+      });
+      document.addEventListener('click', (ev) => { if (!ev.target.closest('.ex-menu-wrap')) closeExampleMenu(); });
+    }
+
+    // [색으로 분석하기] — 분석은 이미 실시간이라, 결과 카드로 데려가서 살짝 반짝여요
+    if (el.analyzeBtn) {
+      el.analyzeBtn.addEventListener('click', () => {
+        analyzeNow();
+        const p = el.resultPanel;
+        p.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        p.classList.remove('flash-panel');
+        void p.offsetWidth;
+        p.classList.add('flash-panel');
+      });
+    }
+    el.input.addEventListener('scroll', () => { if (el.gutter) el.gutter.scrollTop = el.input.scrollTop; });
+    window.addEventListener('resize', () => syncGutter());
+
     el.clear.addEventListener('click', () => {
       const before = el.input.value;
       if (!before) return;
@@ -739,6 +814,14 @@
     // 카드 안의 버튼들
     el.pop.addEventListener('click', (ev) => {
       if (ev.target.closest('[data-close]')) { closePopover(true); return; }
+      const ro = ev.target.closest('[data-rename-open]');
+      if (ro) {
+        const f = el.pop.querySelector('.rename');
+        f.hidden = !f.hidden;
+        ro.setAttribute('aria-expanded', String(!f.hidden));
+        if (!f.hidden) { const inp = f.querySelector('input'); inp.focus(); inp.select(); }
+        return;
+      }
       const g = ev.target.closest('[data-goto]');
       if (g) { gotoLine(Number(g.dataset.goto)); return; }
       if (ev.target.closest('[data-undo]')) {

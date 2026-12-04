@@ -117,22 +117,25 @@
   /* ---------- 화면 뼈대 ---------- */
   function shell() {
     root.innerHTML = `
-      <section class="panel dict-panel">
-        <div class="pr-head">
-          <h2>📚 언어 사전</h2>
-          <span class="pr-small dict-sub">코드를 읽다가 모르는 단어가 나오면 찾아보세요</span>
+      <div class="dict-wrap">
+        <div class="page-head">
+          <div><p class="eyebrow">언어 사전</p><h2 class="page-title">모르는 단어를 내 말로 이해해요</h2>
+            <p class="page-sub">어려운 설명 대신, 모양과 비유로 기억해보세요. 코드를 읽다가 모르는 단어가 나오면 찾아보세요.</p></div>
         </div>
         <div class="dl-tabs" role="tablist" aria-label="사전 언어"></div>
         <p class="dl-note" hidden></p>
-        <div class="dict-tools">
-          <label class="dict-search"><span aria-hidden="true">🔎</span>
-            <input type="search" class="dict-q" placeholder="단어나 뜻으로 찾아보세요 (예: int, printf, 정수, 출력, 반복)" aria-label="사전 검색" autocomplete="off" spellcheck="false"></label>
+        <label class="dict-search">
+          <svg class="ds-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+          <input type="search" class="dict-q" placeholder="단어나 뜻으로 찾아보세요: int, 출력, 반복" aria-label="사전 검색" autocomplete="off" spellcheck="false">
+          <kbd class="ds-key" title="/ 를 누르면 검색창으로 가요">/</kbd>
+        </label>
+        <div class="dict-bar">
           <div class="dict-chips" role="group" aria-label="분류"></div>
+          <nav class="dl-index" aria-label="색인"></nav>
         </div>
-        <nav class="dl-index" aria-label="색인"></nav>
         <p class="dict-count pr-small" role="status" aria-live="polite"></p>
         <div class="dl-list"></div>
-      </section>`;
+      </div>`;
     st.built = true;
   }
   const $ = (s) => root.querySelector(s);
@@ -141,8 +144,8 @@
     $('.dl-tabs').innerHTML = D.langs.filter((l) => dictOf(l.id)).map((l) => {
       const n = dictOf(l.id).entries.length;
       const pv = isPreview(l.id);
-      return `<button type="button" role="tab" class="dl-tab${pv ? ' preview' : ''}" data-lang="${esc(l.id)}" aria-selected="${st.lang === l.id}">
-        ${esc(l.label)} <small>${n}${pv ? ' · 확장 예정' : ''}</small></button>`;
+      return `<button type="button" role="tab" class="dl-tab${pv ? ' preview' : ''}" data-lang="${esc(l.id)}" aria-selected="${st.lang === l.id}" title="${esc(l.label)} 사전 ${n}개 단어${pv ? ' (확장 예정)' : ''}">
+        ${esc(l.label)} <small class="dl-n">${n}</small>${pv ? '<span class="dl-soon">준비 중</span>' : ''}</button>`;
     }).join('');
     const note = $('.dl-note');
     const d = dictOf(st.lang);
@@ -153,7 +156,7 @@
   function renderChips() {
     const d = dictOf(st.lang);
     const count = (k) => (d ? d.entries.filter((e) => k === 'all' || e.kind === k).length : 0);
-    const chips = [{ id: 'all', label: '전체' }].concat(Object.keys(KIND).map((k) => ({ id: k, label: `${KIND[k].icon} ${KIND[k].label}` })));
+    const chips = [{ id: 'all', label: '전체' }].concat(Object.keys(KIND).map((k) => ({ id: k, label: k === 'tool' ? '도구' : KIND[k].label })));
     $('.dict-chips').innerHTML = chips.map((c) => `<button type="button" class="dict-chip" data-kind="${c.id}" aria-pressed="${st.kind === c.id}">${esc(c.label)} <small>${count(c.id)}</small></button>`).join('');
   }
 
@@ -177,8 +180,9 @@
       <button type="button" class="dl-row" data-toggle="${esc(e.key)}" aria-expanded="${open}">
         <code class="dl-word ${k.cls}">${esc(e.word)}</code>
         <span class="dl-short">${esc(D.shortOf(e))}</span>
-        <span class="dl-kind">${k.icon} ${esc(k.label === '미리 만들어진 도구' ? '도구' : k.label)}${e.group ? ' · ' + esc(e.group) : ''}</span>
-        <span class="dl-caret" aria-hidden="true">${open ? '▴' : '▾'}</span>
+        <span class="dl-group">${esc(e.group || '')}</span>
+        <span class="dl-kind ${k.cls}">${esc(k.label === '미리 만들어진 도구' ? '도구' : k.label)}</span>
+        <svg class="dl-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="${open ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'}"/></svg>
       </button>
       ${open ? bodyHtml(e) : ''}
     </li>`;
@@ -206,34 +210,35 @@
   function bodyHtml(e) {
     const inf = D.info(e);
     const engine = !isPreview(e.lang);
-    const rows = [];
-    rows.push(['뜻', `${inf.badge ? `<span class="badge">${esc(inf.badge)}</span> ` : ''}${esc(inf.mean)}`]);
-    if (inf.analogy) rows.push(['비유', esc(inf.analogy)]);
-    if (e.shape) rows.push(['모양', shapeHtml(e.shape)]);
+    const card = (cls, label, html) => `<div class="dl-card ${cls}"><p class="dl-card-label">${label}</p>${html}</div>`;
+    const cards = [];
+    cards.push(card('c-mean', '뜻', `${inf.badge ? `<span class="badge">${esc(inf.badge)}</span> ` : ''}<p>${esc(inf.mean)}</p>`));
+    if (inf.analogy) cards.push(card('c-analogy', '쉬운 비유', `<p>${esc(inf.analogy)}</p>`));
+    if (e.shape) cards.push(card('c-shape', '이렇게 생겼어요', shapeHtml(e.shape)));
     if (e.example) {
       const read = engine
-        ? `<button type="button" class="btn-ghost dl-read" data-read="${esc(e.key)}">📖 예제 코드 읽어보기</button>`
+        ? `<button type="button" class="dl-read" data-read="${esc(e.key)}"><span aria-hidden="true">📖</span> 예제 코드 읽어보기</button>`
         : '<span class="pr-small">미리보기 — 색 구분·읽어보기는 아직 안 돼요</span>';
-      rows.push(['예', `<pre class="dict-code${engine ? '' : ' plain'}" tabindex="0"><code>${engine ? highlight(e.example, e.lang) : esc(e.example)}</code></pre><div class="dl-actions">${read}</div>`]);
+      cards.push(card('c-example', '예제', `<pre class="dict-code${engine ? '' : ' plain'}" tabindex="0"><code>${engine ? highlight(e.example, e.lang) : esc(e.example)}</code></pre><div class="dl-actions">${read}</div>`));
     }
-    if (e.caution) rows.push(['주의', `<span class="dl-caution">⚠️ ${esc(e.caution)}</span>`]);
+    if (e.caution) cards.push(card('c-caution', '주의', `<p>⚠️ ${esc(e.caution)}</p>`));
     const others = D.othersOf(e);
     if (others.length) {
-      rows.push(['다른 언어로는', `<span class="dl-others">${others.map((o) => {
+      cards.push(card('c-others', '다른 언어로는', `<ul class="dl-others">${others.map((o) => {
         const txt = `<b>${esc(o.label)}</b> <code>${esc(o.text)}</code>`;
-        return o.target ? `<button type="button" class="dl-link" data-jump="${esc(o.target)}" title="${esc(o.label)} 사전에서 보기">${txt}</button>` : `<span class="dl-other">${txt}</span>`;
-      }).join('<span class="dl-dot">·</span>')}</span>`]);
+        return `<li>${o.target ? `<button type="button" class="dl-link" data-jump="${esc(o.target)}" title="${esc(o.label)} 사전에서 보기">${txt} <span aria-hidden="true">→</span></button>` : `<span class="dl-other">${txt}</span>`}</li>`;
+      }).join('')}</ul>`));
     }
     if (e.related && e.related.length) {
-      rows.push(['관련 단어', e.related.map((w) => {
+      cards.push(card('c-related', '관련 단어', `<div class="dl-rel">${e.related.map((w) => {
         const t = findWord(e.lang, w);
         return t ? `<button type="button" class="dl-link" data-jump="${esc(t.key)}"><code>${esc(w)}</code></button>` : `<code class="dl-plain">${esc(w)}</code>`;
-      }).join(' ')]);
+      }).join(' ')}</div>`));
     }
     const back = st.from && st.from.key === e.key
       ? `<p class="dl-from">↩️ 코드 읽기에서 누른 <code>${esc(st.from.word || e.word)}</code>의 사전 항목이에요. <button type="button" class="linkish" data-back>📖 코드 읽기로 돌아가기</button></p>`
       : '';
-    return `<div class="dl-body">${back}<dl class="dl-fields">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></div>`;
+    return `<div class="dl-body">${back}<div class="dl-cards">${cards.join('')}</div></div>`;
   }
 
   function renderList() {
@@ -266,7 +271,7 @@
     });
     $('.dl-list').innerHTML = [...groups.entries()].map(([ix, es]) => `
       <section class="dl-sec" id="dl-sec-${ix === '기호' ? 'sym' : ix}">
-        <h3 class="dl-letter">${esc(ix)}</h3>
+        <h3 class="dl-letter"><span>${esc(ix)}</span><small>${es.length}개</small></h3>
         <ul class="dl-ul">${es.map(rowHtml).join('')}</ul>
       </section>`).join('');
   }
@@ -313,8 +318,13 @@
     if (!el) return;
     const sc = scroller();
     const isPage = sc === document.scrollingElement || sc === document.documentElement;
-    const viewTop = isPage ? 0 : sc.getBoundingClientRect().top;
-    const viewH = isPage ? window.innerHeight : sc.clientHeight;
+    // 휴대폰: 위에 붙은 머리줄과 아래 탭 막대만큼 빼고 계산해요
+    const bar = document.querySelector('.topbar');
+    const nav = document.querySelector('.mode-tabs');
+    const barB = isPage && bar && getComputedStyle(bar).position === 'sticky' ? Math.max(0, bar.getBoundingClientRect().bottom) : 0;
+    const navH = isPage && nav && getComputedStyle(nav).position === 'fixed' ? nav.getBoundingClientRect().height : 0;
+    const viewTop = isPage ? barB : sc.getBoundingClientRect().top;
+    const viewH = isPage ? window.innerHeight - barB - navH : sc.clientHeight;
     const list = $('.dl-list');
     list.style.paddingBottom = '';
     const below = list.getBoundingClientRect().bottom - el.getBoundingClientRect().top; // 대상부터 목록 끝까지 높이
@@ -363,6 +373,15 @@
       st.q = ev.target.value;
       renderList();
     }, 120);
+  });
+  // '/' 를 누르면 사전 검색창으로 (입력 중일 땐 제외)
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key !== '/' || !visible() || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    const t = ev.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+    ev.preventDefault();
+    const q = $('.dict-q');
+    if (q) q.focus();
   });
   root.addEventListener('keydown', (ev) => {
     if (ev.target.classList.contains('dict-q') && ev.key === 'Escape' && ev.target.value) {

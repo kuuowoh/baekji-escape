@@ -5,89 +5,138 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>백지탈출 — 코드 읽는 감각 키우기</title>
   <meta name="description" content="코딩을 처음 배우는 '백지' 초보자가 남의 코드를 읽고, 따라 쓰고, 고치면서 배우게 돕는 학습 웹앱">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='4' y='3' width='22' height='26' rx='3' fill='%23fffdf7' stroke='%231f2a44' stroke-width='2.4'/%3E%3Crect x='9' y='10' width='9' height='3' rx='1.5' fill='%232563eb'/%3E%3Crect x='9' y='16' width='13' height='3' rx='1.5' fill='%23f5c518'/%3E%3Crect x='9' y='22' width='6' height='3' rx='1.5' fill='%2322a35a'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23ff6b4a'/%3E%3Crect x='7' y='9' width='14' height='3' rx='1.5' fill='%23fff'/%3E%3Crect x='7' y='15' width='18' height='3' rx='1.5' fill='%23fff'/%3E%3Crect x='7' y='21' width='9' height='3' rx='1.5' fill='%23fff'/%3E%3Crect x='19' y='20' width='6' height='6' rx='1.5' fill='%231f2a44'/%3E%3C/svg%3E">
+  <!-- 글꼴: Pretendard (인터넷이 없으면 맑은 고딕 등 기본 글꼴로 보여요) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
-        <rect x="4" y="3" width="22" height="26" rx="3" fill="#fffdf7" stroke="#1f2a44" stroke-width="2.4"/>
-        <rect x="9" y="10" width="9" height="3" rx="1.5" fill="#2563eb"/>
-        <rect x="9" y="16" width="13" height="3" rx="1.5" fill="#f5c518"/>
-        <rect x="9" y="22" width="6" height="3" rx="1.5" fill="#22a35a"/>
-      </svg>
-      <div>
-        <h1>백지탈출</h1>
-        <p class="tagline">남의 코드를 읽고 · 따라 쓰고 · 고치면서 배우는 코딩 첫걸음</p>
+  <div class="app">
+    <!-- 왼쪽 메뉴 (휴대폰에서는 아래 탭 막대가 돼요) -->
+    <aside class="sidebar">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="9" fill="#ff6b4a"/>
+          <rect x="7" y="9" width="14" height="3" rx="1.5" fill="#fff"/>
+          <rect x="7" y="15" width="18" height="3" rx="1.5" fill="#fff"/>
+          <rect x="7" y="21" width="9" height="3" rx="1.5" fill="#fff"/>
+          <rect x="19" y="20" width="6" height="6" rx="1.5" fill="#1f2a44"/>
+        </svg>
+        <span class="brand-name">백지탈출<i class="brand-cursor" aria-hidden="true"></i></span>
       </div>
+      <!-- 모드: 코드 읽기 / 필사 연습 / 힌트 디버깅 / 언어 사전 -->
+      <nav class="mode-tabs" role="tablist" aria-label="모드 선택" id="modeTabs">
+        <button type="button" role="tab" data-mode="read" aria-selected="true" aria-controls="readView">
+          <span class="nav-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 5.5c2.6-1.3 5.3-1.3 8 0v14c-2.7-1.3-5.4-1.3-8 0z"/><path d="M20.5 5.5c-2.6-1.3-5.3-1.3-8 0v14c2.7-1.3 5.4-1.3 8 0z"/></svg></span>
+          <span class="nav-lb"><span class="lb-full">코드 읽기</span><span class="lb-short">읽기</span></span></button>
+        <button type="button" role="tab" data-mode="practice" aria-selected="false" aria-controls="practiceView">
+          <span class="nav-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4.5 19.5h4l10-10-4-4-10 10z"/><path d="M13 7l4 4"/><path d="M12.5 19.5h7"/></svg></span>
+          <span class="nav-lb"><span class="lb-full">필사 연습</span><span class="lb-short">필사 연습</span></span></button>
+        <button type="button" role="tab" data-mode="debug" aria-selected="false" aria-controls="debugView">
+          <span class="nav-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="7.5" y="7.5" width="9" height="12" rx="4.5"/><path d="M12 11v8.5M9.5 4.5l1.5 2.5M14.5 4.5L13 7M7.5 11.5H4M20 11.5h-3.5M7.5 15.5H5M19 15.5h-2.5"/></svg></span>
+          <span class="nav-lb"><span class="lb-full">힌트 디버깅</span><span class="lb-short">디버깅</span></span></button>
+        <button type="button" role="tab" data-mode="dict" aria-selected="false" aria-controls="dictView">
+          <span class="nav-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M9 8.5h6M9 12h6M9 15.5h3.5"/></svg></span>
+          <span class="nav-lb"><span class="lb-full">언어 사전</span><span class="lb-short">사전</span></span></button>
+      </nav>
+      <div class="side-cheer">
+        <span class="sc-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg></span>
+        <span><b>처음이라도 괜찮아요</b><small>한 줄씩 같이 해봐요.</small></span>
+      </div>
+    </aside>
+
+    <div class="main-col">
+      <header class="topbar">
+        <div class="tb-left">
+          <svg class="tb-logo" viewBox="0 0 32 32" aria-hidden="true">
+            <rect width="32" height="32" rx="9" fill="#ff6b4a"/>
+            <rect x="7" y="9" width="14" height="3" rx="1.5" fill="#fff"/>
+            <rect x="7" y="15" width="18" height="3" rx="1.5" fill="#fff"/>
+            <rect x="7" y="21" width="9" height="3" rx="1.5" fill="#fff"/>
+            <rect x="19" y="20" width="6" height="6" rx="1.5" fill="#1f2a44"/>
+          </svg>
+          <h1 class="tb-title"><span class="sr-only">백지탈출 — </span><span id="pageTitle">코드 읽기</span></h1>
+        </div>
+        <div class="controls">
+          <div class="seg" role="radiogroup" aria-label="언어 선택" id="langSeg"></div>
+          <label class="select-wrap tb-example">
+            <span class="sr-only">예제 코드 선택</span>
+            <select id="exampleSelect" aria-label="예제 코드 선택"></select>
+          </label>
+        </div>
+      </header>
+
+      <main class="view read-view" id="readView" role="tabpanel" aria-label="코드 읽기">
+        <div class="page-head">
+          <div>
+            <p class="eyebrow">코드 읽기</p>
+            <h2 class="page-title">코드를 색으로 나눠볼게요</h2>
+            <p class="page-sub">단어를 누르면 왜 이 색인지 쉽게 설명해드려요.</p>
+          </div>
+          <span class="page-aside">색칠만 봐도 코드의 뼈대가 보여요</span>
+        </div>
+
+        <div class="workspace">
+          <!-- 왼쪽: 내 코드 -->
+          <section class="panel panel-input" aria-labelledby="inputTitle">
+            <div class="panel-head">
+              <h3 id="inputTitle"><span class="dot dot-green" aria-hidden="true"></span>내 코드</h3>
+              <div class="ph-actions">
+                <div class="ex-menu-wrap">
+                  <button type="button" class="btn-text" id="exampleBtn" aria-haspopup="menu" aria-expanded="false">예제</button>
+                  <div class="ex-menu" id="exampleMenu" role="menu" hidden></div>
+                </div>
+                <button type="button" class="btn-text" id="clearBtn">지우기</button>
+              </div>
+            </div>
+            <div class="editor">
+              <div class="ed-gutter" id="inputGutter" aria-hidden="true"></div>
+              <textarea id="codeInput" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off"
+                aria-label="코드 입력창" placeholder="여기에 코드를 붙여넣거나 직접 써보세요.&#10;위의 '예제'로 시작해도 좋아요!"></textarea>
+            </div>
+            <div class="panel-foot">
+              <span class="pf-info"><span id="langLabel">Python</span> 코드 · <span id="statusText">쓰는 즉시 분석돼요</span> <span id="saveText" class="save-text"></span></span>
+              <button type="button" class="btn-coral" id="analyzeBtn">색으로 분석하기 <span aria-hidden="true">→</span></button>
+            </div>
+          </section>
+
+          <!-- 오른쪽: 분석 결과 -->
+          <section class="panel panel-result" id="resultPanel" aria-labelledby="resultTitle">
+            <div class="panel-head">
+              <h3 id="resultTitle"><span class="dot dot-coral" aria-hidden="true"></span>분석 결과</h3>
+              <label class="switch">
+                <span>비유 주석</span>
+                <input type="checkbox" id="notesToggle" checked>
+                <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+              </label>
+            </div>
+
+            <div class="legend" id="legend" role="toolbar" aria-label="색 범례 — 누르면 그 종류만 진하게 보여요"></div>
+
+            <div class="tip" id="tipBar">
+              <span>💡 단어를 눌러보세요. <mark class="tip-mark">노란색</mark>은 마음대로 바꿔도 되는 이름이에요!</span>
+              <button type="button" class="tip-close" id="tipClose" aria-label="안내 닫기">×</button>
+            </div>
+            <div class="lang-banner" id="langBanner" role="status" hidden></div>
+            <div class="focus-banner" id="focusBanner" hidden></div>
+
+            <div class="result-scroll" id="resultScroll">
+              <div class="code-view" id="codeView" aria-live="off"></div>
+            </div>
+          </section>
+        </div>
+      </main>
+
+      <!-- 필사 연습 화면 (practice-ui.js 가 채워요) -->
+      <main class="view practice-view" id="practiceView" role="tabpanel" aria-label="필사 연습" hidden></main>
+
+      <!-- 힌트 디버깅 화면 (debug-ui.js 가 채워요) -->
+      <main class="view practice-view debug-view" id="debugView" role="tabpanel" aria-label="힌트 디버깅" hidden></main>
+
+      <!-- 📚 언어 사전 (dict-ui.js 가 채워요) -->
+      <main class="view practice-view dict-view" id="dictView" role="tabpanel" aria-label="언어 사전" hidden></main>
     </div>
-    <!-- 모드 탭: 코드 읽기 / 필사 연습 / 힌트 디버깅 -->
-    <nav class="mode-tabs" role="tablist" aria-label="모드 선택" id="modeTabs">
-      <button type="button" role="tab" data-mode="read" aria-selected="true" aria-controls="readView">📖 코드 읽기</button>
-      <button type="button" role="tab" data-mode="practice" aria-selected="false" aria-controls="practiceView">✍️ 필사 연습</button>
-      <button type="button" role="tab" data-mode="debug" aria-selected="false" aria-controls="debugView">🧩 힌트 디버깅</button>
-      <button type="button" role="tab" data-mode="dict" aria-selected="false" aria-controls="dictView">📚 언어 사전</button>
-    </nav>
-    <div class="controls">
-      <div class="seg" role="radiogroup" aria-label="언어 선택" id="langSeg"></div>
-      <label class="select-wrap">
-        <span class="sr-only">예제 코드 선택</span>
-        <select id="exampleSelect" aria-label="예제 코드 선택"></select>
-      </label>
-    </div>
-  </header>
-
-  <main class="workspace" id="readView" role="tabpanel" aria-label="코드 읽기">
-    <!-- 왼쪽: 코드 입력 -->
-    <section class="panel panel-input" aria-labelledby="inputTitle">
-      <div class="panel-head">
-        <h2 id="inputTitle"><span class="step">1</span> 코드 넣기</h2>
-        <button type="button" class="btn-ghost" id="clearBtn">지우기</button>
-      </div>
-      <textarea id="codeInput" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"
-        aria-label="코드 입력창" placeholder="여기에 코드를 붙여넣거나 직접 써보세요.&#10;위의 '예제 불러오기'로 시작해도 좋아요!"></textarea>
-      <div class="panel-foot">
-        <span id="statusText">쓰는 즉시 오른쪽에서 분석돼요</span>
-        <span id="saveText" class="save-text"></span>
-      </div>
-    </section>
-
-    <!-- 오른쪽: 분석 결과 -->
-    <section class="panel panel-result" aria-labelledby="resultTitle">
-      <div class="panel-head">
-        <h2 id="resultTitle"><span class="step">2</span> 코드 읽기</h2>
-        <label class="switch">
-          <input type="checkbox" id="notesToggle" checked>
-          <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
-          <span>비유 주석 보기</span>
-        </label>
-      </div>
-
-      <div class="tip" id="tipBar">
-        <span>💡 단어를 눌러보세요. <mark class="tip-mark">노란색</mark>은 마음대로 바꿔도 되는 이름이에요!</span>
-        <button type="button" class="tip-close" id="tipClose" aria-label="안내 닫기">×</button>
-      </div>
-
-      <div class="lang-banner" id="langBanner" role="status" hidden></div>
-
-      <div class="legend" id="legend" role="toolbar" aria-label="색 범례 — 누르면 그 종류만 진하게 보여요"></div>
-      <div class="focus-banner" id="focusBanner" hidden></div>
-
-      <div class="result-scroll" id="resultScroll">
-        <div class="code-view" id="codeView" aria-live="off"></div>
-      </div>
-    </section>
-  </main>
-
-  <!-- 필사 연습 화면 (practice-ui.js 가 채워요) -->
-  <main class="practice-view" id="practiceView" role="tabpanel" aria-label="필사 연습" hidden></main>
-
-  <!-- 힌트 디버깅 화면 (debug-ui.js 가 채워요) -->
-  <main class="practice-view debug-view" id="debugView" role="tabpanel" aria-label="힌트 디버깅" hidden></main>
-
-  <!-- 📚 언어 사전 (dict-ui.js 가 채워요) -->
-  <main class="practice-view dict-view" id="dictView" role="tabpanel" aria-label="언어 사전" hidden></main>
+  </div>
 
   <!-- 단어 설명 카드 -->
   <div class="popover" id="popover" role="dialog" aria-modal="false" aria-label="단어 설명" tabindex="-1" hidden></div>
