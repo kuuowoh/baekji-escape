@@ -12,9 +12,9 @@
 (function () {
   'use strict';
 
-  /* 전환 뒤에 보여줄 화면.
-     지금은 '코드 읽기'예요. 2단계(홈 대시보드)가 생기면 'home'으로 바꾸면 돼요. */
-  const AFTER_SPLASH = 'read';
+  /* 전환 뒤에 보여줄 화면: 🏠 홈 대시보드.
+     (새로고침했을 때는 스플래시가 안 나와서 마지막으로 보던 화면이 그대로 열려요) */
+  const AFTER_SPLASH = 'home';
 
   const EXIT_AT = 2000;      // 애니메이션 시작 후 전환을 시작할 시각(ms)
   const REDUCED_HOLD = 500;  // 움직임 줄이기 설정이면: 코랄 화면을 보여줄 시간(ms)

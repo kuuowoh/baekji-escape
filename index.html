@@ -70,8 +70,11 @@
         </svg>
         <span class="brand-name">백지탈출<i class="brand-cursor" aria-hidden="true"></i></span>
       </div>
-      <!-- 모드: 코드 읽기 / 필사 연습 / 힌트 디버깅 / 언어 사전 -->
+      <!-- 모드: 홈 / 코드 읽기 / 필사 연습 / 힌트 디버깅 / 언어 사전 -->
       <nav class="mode-tabs" role="tablist" aria-label="모드 선택" id="modeTabs">
+        <button type="button" role="tab" data-mode="home" aria-selected="false" aria-controls="homeView">
+          <span class="nav-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 10.5L12 4l8 6.5"/><path d="M6 9v10.5h4.5V14h3v5.5H18V9"/></svg></span>
+          <span class="nav-lb"><span class="lb-full">홈</span><span class="lb-short">홈</span></span></button>
         <button type="button" role="tab" data-mode="read" aria-selected="true" aria-controls="readView">
           <span class="nav-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 5.5c2.6-1.3 5.3-1.3 8 0v14c-2.7-1.3-5.4-1.3-8 0z"/><path d="M20.5 5.5c-2.6-1.3-5.3-1.3-8 0v14c2.7-1.3 5.4-1.3 8 0z"/></svg></span>
           <span class="nav-lb"><span class="lb-full">코드 읽기</span><span class="lb-short">읽기</span></span></button>
@@ -111,6 +114,9 @@
           </label>
         </div>
       </header>
+
+      <!-- 🏠 홈 (home-ui.js가 그려요) -->
+      <main class="view home-view" id="homeView" role="tabpanel" aria-label="홈" hidden></main>
 
       <main class="view read-view" id="readView" role="tabpanel" aria-label="코드 읽기">
         <div class="page-head">
@@ -216,6 +222,10 @@
   <script src="practice-ui.js"></script>
   <script src="debug-ui.js"></script>
   <script src="dict-ui.js"></script>
+  <!-- 🏠 홈 · 기록 · 배지 · 축하 -->
+  <script src="celebrate.js"></script>
+  <script src="progress.js"></script>
+  <script src="home-ui.js"></script>
   <script src="splash.js"></script>
 </body>
 </html>

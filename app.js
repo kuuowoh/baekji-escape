@@ -25,6 +25,7 @@
     tipClose: $('#tipClose'),
     langBanner: $('#langBanner'),
     modeTabs: $('#modeTabs'),
+    homeView: $('#homeView'),
     readView: $('#readView'),
     practiceView: $('#practiceView'),
     debugView: $('#debugView'),
@@ -43,7 +44,7 @@
     langLabel: $('#langLabel'),
     resultPanel: $('#resultPanel'),
   };
-  const MODE_TITLE = { read: '코드 읽기', practice: '필사 연습', debug: '힌트 디버깅', dict: '언어 사전' };
+  const MODE_TITLE = { home: '홈', read: '코드 읽기', practice: '필사 연습', debug: '힌트 디버깅', dict: '언어 사전' };
 
   const LEGEND = [
     { cat: 'syntax', label: '문법', short: '문법', sub: '외워야 해요', icon: '🟦' },
@@ -87,7 +88,7 @@
     popTokIndex: null,
     saveOk: true,
     dismissedGuess: null, // '그대로 볼게요'를 누른 조합 (예: 'python>c')
-    mode: 'read',         // 'read' 코드 읽기 / 'practice' 필사 연습 / 'debug' 힌트 디버깅 / 'dict' 언어 사전
+    mode: 'home',         // 'home' 홈 / 'read' 코드 읽기 / 'practice' 필사 연습 / 'debug' 힌트 디버깅 / 'dict' 언어 사전
   };
 
   function loadStore() {
@@ -120,7 +121,8 @@
     state.notes = saved.notes !== false;
     state.tipHidden = !!saved.tipHidden;
     state.langId = B.languages[saved.lang] ? saved.lang : B.languageOrder[0];
-    state.mode = ['practice', 'debug', 'dict'].includes(saved.mode) ? saved.mode : 'read';
+    // 새로고침하면 마지막으로 보던 화면을 그대로 (처음 온 사람은 홈)
+    state.mode = ['home', 'read', 'practice', 'debug', 'dict'].includes(saved.mode) ? saved.mode : 'home';
 
     buildLangButtons();
     setMode(state.mode, true);
@@ -164,10 +166,11 @@
     saveStore();
   }
 
-  /* ---------- 모드 탭 (코드 읽기 / 필사 연습 / 힌트 디버깅 / 언어 사전) ---------- */
+  /* ---------- 모드 탭 (홈 / 코드 읽기 / 필사 연습 / 힌트 디버깅 / 언어 사전) ---------- */
   function setMode(mode, quiet) {
     state.mode = mode;
     el.modeTabs.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.mode === mode)));
+    if (el.homeView) el.homeView.hidden = mode !== 'home';
     el.readView.hidden = mode !== 'read';
     el.practiceView.hidden = mode !== 'practice';
     el.debugView.hidden = mode !== 'debug';
@@ -652,6 +655,24 @@
     }
   }
 
+  /**
+   * 홈의 [이어서 하기]: 그 언어·그 코드로 그 화면을 바로 열어요.
+   * 입력창에 다른 코드가 있었다면 [되돌리기]를 알려줘요.
+   */
+  function openWith(langId, src, mode) {
+    if (!B.languages[langId]) { setMode(mode || 'read'); return; }
+    if (langId !== state.langId) switchLanguage(langId);
+    const before = el.input.value;
+    const replace = typeof src === 'string' && src.trim() && src !== before;
+    if (replace) setCode(src);
+    el.scroll.scrollTop = 0;
+    el.input.scrollTop = 0;
+    setMode(mode || 'read');
+    if (replace && before.trim()) {
+      toast('마지막으로 하던 코드를 다시 불러왔어요.', { label: '되돌리기', run: () => { setCode(before); toast('원래 코드로 되돌렸어요.'); } });
+    }
+  }
+
   /* ---------- 알림 ---------- */
   let toastTimer = null;
   function hideToast() {
@@ -712,7 +733,10 @@
       closePopover();
       el.example.value = '';
       el.scroll.scrollTop = 0;
-      if (state.mode !== 'read') {
+      if (state.mode === 'home') {
+        setMode('read'); // 홈에서 예제를 고르면 코드 읽기로 가서 보여줘요
+        toast(`'${ex.title}' 예제를 불러왔어요.`);
+      } else if (state.mode !== 'read') {
         hideToast(); // 필사·디버깅 화면은 새 재료로 바로 바뀌어서 따로 알리지 않아요
       } else if (before.trim() && before !== ex.code) {
         toast(`'${ex.title}' 예제를 불러왔어요.`, { label: '되돌리기', run: () => setCode(before) });
@@ -869,7 +893,7 @@
     document.body.insertAdjacentHTML('afterbegin', '<p style="padding:16px;color:#c2372c">언어 파일을 불러오지 못했어요. 파일 구조를 확인해 주세요.</p>');
     return;
   }
-  // 다른 화면(practice-ui.js)이 쓸 수 있게 꼭 필요한 것만 열어둬요
+  // 다른 화면(practice-ui.js, home-ui.js 등)이 쓸 수 있게 꼭 필요한 것만 열어둬요
   window.BaekjiApp = {
     get: () => ({ code: el.input.value, lang: lang(), result: state.result }),
     getMode: () => state.mode,
@@ -880,6 +904,8 @@
     toast: (text, action) => toast(text, action),
     /** 언어 사전 → 코드 읽기 탭으로 코드 보내기 */
     loadCode: (langId, src, title) => loadCode(langId, src, title),
+    /** 홈 [이어서 하기] → 그 언어·코드로 그 화면 열기 */
+    openWith: (langId, src, mode) => openWith(langId, src, mode),
   };
 
   init();

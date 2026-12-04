@@ -497,6 +497,8 @@
     stats.history = stats.history.slice(0, 30);
     saveStats();
     forgetProblem();
+    // 축하(컨페티)·배지·홈 기록용
+    document.dispatchEvent(new CustomEvent('baekji:bug-solved', { detail: { hints: n, lang: ds.langId, code } }));
     return `<div class="solved">
       <div class="big">해결했어요! 🎉 ${n === 0 ? '힌트 없이 스스로 고쳤어요' : n < 4 ? `힌트 ${n}개만 썼어요` : `힌트 ${n}개를 쓰고 끝까지 해냈어요`}</div>
       ${self ? '<div class="badge-self">🏅 스스로 해결</div>' : ''}
@@ -574,6 +576,7 @@
       fitEditor();
       clearTimeout(editTimer);
       editTimer = setTimeout(() => {
+        editTimer = null;
         ds.selfEdit = true;
         App.setCode(editor().value);
         ds.selfEdit = false;
@@ -635,7 +638,17 @@
     langBanner();
     renderSteps();
   }
-  document.addEventListener('baekji:mode', (e) => { if (e.detail.mode === 'debug') show(); });
+  document.addEventListener('baekji:mode', (e) => {
+    if (e.detail.mode === 'debug') { show(); return; }
+    // 고치던 중에 다른 화면으로 가면, 아직 안 넘긴 수정도 바로 입력창(코드 읽기)에 맞춰요
+    if (editTimer) {
+      clearTimeout(editTimer);
+      editTimer = null;
+      ds.selfEdit = true;
+      App.setCode(editor().value);
+      ds.selfEdit = false;
+    }
+  });
   document.addEventListener('baekji:analyzed', () => {
     if (!visible() || ds.selfEdit) return;
     show();

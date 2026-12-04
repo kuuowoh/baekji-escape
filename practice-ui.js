@@ -37,7 +37,7 @@
   }
   let records = loadRecords();
 
-  const ps = { baseKey: null, range: null, key: null, mat: null, stage: null, cleanup: null, blankLevel: 'normal', shuffle: 0 };
+  const ps = { baseKey: null, range: null, key: null, mat: null, stage: null, cleanup: null, blankLevel: 'normal', shuffle: 0, pending: null };
   const rec = () => records[ps.key] || (records[ps.key] = { done: {} });
   const isOpen = (n) => n === 1 || !!rec().done[n - 1] || !!rec().done[n];
   const keyOf = (s) => P.hashStr(s).toString(36);
@@ -74,6 +74,13 @@
     let total = result.lines.length;
     while (total > 1 && !result.lines[total - 1].text.trim()) total--;
     ps.total = total;
+    // 홈 [이어서 하기]로 왔으면 그때의 범위·단계로 (열려 있는 단계일 때만)
+    if (ps.pending) {
+      const p = ps.pending;
+      ps.pending = null;
+      if (Array.isArray(p.range) && p.range[0] >= 1 && p.range[1] <= total && p.range[0] <= p.range[1]) ps.range = p.range.slice();
+      if (p.stage) ps.stage = p.stage;
+    }
     if (!ps.range) {
       if (total > MAX_LINES) { renderRangePicker(total); return; }
       ps.range = [1, total];
@@ -152,11 +159,15 @@
     host.dataset.curStage = String(n);
     const fn = [null, stage1, stage2, stage3, stage4][n];
     ps.cleanup = fn(host) || null;
+    // 홈의 [이어하기]가 기억할 수 있게 알려요
+    document.dispatchEvent(new CustomEvent('baekji:practice-stage', { detail: { n, range: ps.range ? ps.range.slice() : null } }));
   }
 
   function completeStage(n, data) {
     rec().done[n] = Object.assign({ at: Date.now() }, data || {});
     saveRecords();
+    // 축하(컨페티)·배지·홈 기록용
+    document.dispatchEvent(new CustomEvent('baekji:practice-complete', { detail: Object.assign({ n }, data || {}) }));
     const stepper = document.getElementById('prStepper');
     if (stepper) stepper.innerHTML = stepperHtml();
   }
@@ -1001,6 +1012,12 @@
     if (baseKey !== ps.baseKey || !code.trim()) prepare(); // 재료가 바뀌었을 때만 다시 그려요
   });
 
-  window.BaekjiPractice = { show: prepare };
+  window.BaekjiPractice = {
+    show: prepare,
+    /** 홈 [이어서 하기]: 다음에 필사 화면을 열 때 이 단계·범위로 열어요 */
+    resume: (opt) => { ps.pending = opt || null; },
+    /** 지금 단계·범위·끝낸 단계 (홈 기록용) */
+    current: () => ({ stage: ps.stage, range: ps.range ? ps.range.slice() : null, done: ps.key ? Object.keys(rec().done).map(Number) : [] }),
+  };
   if (visible()) prepare();
 })();

@@ -362,6 +362,13 @@
     if (!opts || !opts.fromRead) st.from = null;
     render();
     flash(root.querySelector('#' + domId(key)));
+    noteOpen(e);
+  }
+
+  /** 펼쳐본 단어를 알려요 (홈의 '내 기록'·이어하기용). 검색 결과가 하나라 저절로 펼친 건 세지 않아요. */
+  function noteOpen(e) {
+    if (!e) return;
+    document.dispatchEvent(new CustomEvent('baekji:dict-open', { detail: { key: e.key, word: e.word, lang: e.lang || e.key.split(':')[0] } }));
   }
 
   /* ---------- 이벤트 ---------- */
@@ -419,7 +426,8 @@
     if (tg) {
       const key = tg.dataset.toggle;
       if (st.auto === key) st.auto = null; // 직접 눌렀으면 이제 사용자가 연 항목
-      if (st.open.has(key)) st.open.delete(key); else st.open.add(key);
+      if (st.open.has(key)) st.open.delete(key);
+      else { st.open.add(key); noteOpen(dictOf(key.split(':')[0]).byKey.get(key)); }
       const el = rerenderItem(key);
       if (el) el.querySelector('.dl-row').focus();
       return;
@@ -459,6 +467,11 @@
     st.from = { key, word };
     goTo(key, { fromRead: true });
   });
+
+  /** 홈 [이어서 하기]: 그 단어 하나만 펼쳐서 보여줘요 */
+  window.BaekjiDict = {
+    open: (key) => { st.open.clear(); st.auto = null; st.from = null; goTo(key); },
+  };
 
   if (visible()) { st.lang = defaultLang(); render(); }
 })();
