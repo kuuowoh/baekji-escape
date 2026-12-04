@@ -392,15 +392,15 @@
     el.pop.style.top = top + 'px';
   }
 
-  /** 단어 카드 = 종류별 설명 + (사전에 있으면) [📚 다른 언어로는?] */
+  /** 단어 카드 = 종류별 설명 + (사전에 있으면) [📚 사전에서 보기] */
   function cardHtml(r, t) {
     return cardBody(r, t) + dictLinkHtml(r, t);
   }
   function dictLinkHtml(r, t) {
     const D = B.dictionary;
-    const item = D && D.find(r.lang.id, t);
-    if (!item) return '';
-    return `<div class="pop-dict"><button type="button" class="linkish" data-dict="${esc(item.id)}">📚 다른 언어로는?</button> <span class="pop-small">${esc(item.icon)} ${esc(item.name)} — Python · C · C++ · C# 나란히 보기</span></div>`;
+    const entry = D && D.find(r.lang.id, t);
+    if (!entry) return '';
+    return `<div class="pop-dict"><button type="button" class="linkish" data-dict="${esc(entry.key)}">📚 사전에서 보기</button> <span class="pop-small">${esc(r.lang.label)} 사전의 <code>${esc(entry.word)}</code> — 모양·예·주의·다른 언어로는</span></div>`;
   }
 
   function cardBody(r, t) {
@@ -750,7 +750,7 @@
         const word = el.pop.querySelector('.pop-word') ? el.pop.querySelector('.pop-word').textContent : '';
         closePopover();
         setMode('dict');
-        document.dispatchEvent(new CustomEvent('baekji:dict-focus', { detail: { id: dl.dataset.dict, word, lang: state.langId } }));
+        document.dispatchEvent(new CustomEvent('baekji:dict-focus', { detail: { key: dl.dataset.dict, word, lang: state.langId } }));
       }
     });
     el.pop.addEventListener('submit', (ev) => {

@@ -999,7 +999,7 @@
     placeholderRe: PH_RE,
     placeholderInfo: { d: '정수', i: '정수', u: '0 이상 정수', f: '소수', F: '소수', e: '소수(지수 표기)', g: '소수', c: '글자 하나', s: '문자열(글자 여러 개)', x: '16진수', X: '16진수', o: '8진수', p: '주소' },
     nameRule: '영어, 숫자, _ (숫자로 시작은 안 돼요, 한글 ✗)',
-    dict: { keywords: KEYWORDS, directives: DIRECTIVES, headers: HEADERS, tools: TOOLS, values: VALUES, ops: OPS },
+    dict: { keywords: KEYWORDS, directives: DIRECTIVES, headers: HEADERS, tools: TOOLS, values: VALUES, ops: OPS, special: { main: MAIN_INFO } },
     typoWords: [...Object.keys(KEYWORDS), ...Object.keys(TOOLS), 'main'],
     // 이 코드가 C처럼 보이는 신호 (언어 잘못 골랐을 때 알려주기용)
     detect: [

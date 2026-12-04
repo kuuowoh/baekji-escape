@@ -1,0 +1,87 @@
+/* ==========================================================
+ * 백지탈출 — languages/dict-csharp.js
+ * 📚 C# 사전 (확장 예정 · 기본 단어만)
+ *   C# 코드 읽기 엔진(languages/csharp.js)이 아직 없어서 뜻·비유를 여기에 직접 적어요.
+ *   나중에 csharp.js 를 만들면 같은 설명을 그쪽 단어 카드로 옮기면 돼요.
+ * ========================================================== */
+(function (global) {
+  'use strict';
+  const B = global.Baekji;
+
+  B.registerDict('csharp', {
+    note: 'C#은 확장 예정이라 기본 단어만 있어요. if·for·while·int·;·{ } 같은 문법은 C와 거의 같아요 — C 사전을 같이 보세요.',
+    entries: [
+      { word: 'bool', kind: 'syntax', group: '자료형', concept: 'bool',
+        mean: '참(true)/거짓(false)을 담는 상자 종류예요. 출력하면 True / False 로 보여요.', analogy: '⭕❌ O/X 상자.',
+        shape: 'bool {N:이름} = {V:true};', example: 'bool passed = true;', related: ['if'], aliases: ['참거짓', 'true', 'false'] },
+      { word: 'class', kind: 'syntax', group: '틀(클래스)', concept: 'class',
+        mean: '클래스(틀)를 만들어요. C# 코드는 모두 class 안에 들어가요.', analogy: '🐟 붕어빵 틀이에요.',
+        shape: 'class {N:틀 이름}\n{\n    …\n}', example: 'class Program\n{\n    static void Main() { }\n}', related: ['static', 'namespace', 'new'], aliases: ['클래스', '틀', '객체'] },
+      { word: 'foreach', kind: 'syntax', group: '반복', concept: 'foreach',
+        mean: '묶음(배열·리스트) 안의 값을 하나씩 꺼내면서 반복해요. (Python의 for … in 과 비슷)', analogy: '👥 줄 선 사람을 한 명씩 처리하기.',
+        shape: 'foreach ({T:종류} {N:이름} in {N:묶음})\n{\n    …\n}', example: 'int[] scores = {90, 75};\nforeach (int s in scores)\n{\n    Console.WriteLine(s);\n}', related: ['in', 'List'], aliases: ['반복', '하나씩', 'for in'] },
+      { word: 'Main', kind: 'syntax', group: '프로그램 시작', concept: 'main',
+        mean: '프로그램이 시작하는 곳이에요. C#은 대문자 M 이고, class 안에 static 으로 들어가요.', analogy: '▶️ 프로그램 시작 버튼.',
+        shape: 'static void Main()\n{\n    …\n}', example: 'static void Main()\n{\n    Console.WriteLine("시작!");\n}',
+        caution: '최신 C#은 Main 없이 맨 위 줄부터 바로 써도 돼요(최상위 문).', related: ['static', 'class', 'void'], aliases: ['메인', '시작점', '시작', 'main'] },
+      { word: 'namespace', kind: 'syntax', group: '이름 묶음', concept: 'namespace',
+        mean: '관련된 class 들을 묶는 동네 이름이에요. 이름이 겹치지 않게 해줘요.', analogy: '🏘️ 동네 이름.',
+        shape: 'namespace {N:동네 이름}\n{\n    …\n}', example: 'namespace MyGame\n{\n    class Program { }\n}', related: ['using', 'class'], aliases: ['이름공간', '동네'] },
+      { word: 'new', kind: 'syntax', group: '메모리', concept: 'new',
+        mean: '틀(class)로 새 객체를 찍어내거나 새 배열·리스트를 만들어요. 다 쓴 메모리는 C#이 알아서 치워요.', analogy: '🐟 붕어빵 하나 찍어내기.',
+        shape: 'new {T:틀 이름}()', example: 'List<int> scores = new List<int>();', related: ['class', 'List'], aliases: ['만들기', '객체', '생성'] },
+      { word: 'public', kind: 'syntax', group: '틀(클래스)',
+        mean: '"바깥에서도 써도 돼요"라는 공개 표시예요. 반대는 private(안에서만).', analogy: '🚪 열린 문.',
+        shape: 'public {T:종류} {N:이름}', example: 'public int Score;', related: ['class', 'static'], aliases: ['공개', 'private', '접근'] },
+      { word: 'static', kind: 'syntax', group: '틀(클래스)', concept: 'static',
+        mean: '객체를 찍어내지 않고 틀(class)에서 바로 쓰는 것이라는 표시예요. Main 앞에 꼭 붙어요.', analogy: '📌 틀에 붙박이로 달린 도구.',
+        shape: 'static {T:돌려줄 종류} {N:이름}()', example: 'static int Add(int a, int b)\n{\n    return a + b;\n}', related: ['Main', 'class', 'void'], aliases: ['정적', '붙박이'] },
+      { word: 'string', kind: 'syntax', group: '자료형', concept: 'string',
+        mean: '글자 여러 개(문자열)를 담는 상자 종류예요. + 로 잇고 == 로 비교할 수 있어요.', analogy: '🔤 글자 상자.',
+        shape: 'string {N:이름} = "{V:글자}";', example: 'string name = "철수";\nConsole.WriteLine(name + "님");', related: ['$""', 'Length'], aliases: ['문자열', '글자'] },
+      { word: 'using', kind: 'syntax', group: '공구함', concept: 'import',
+        mean: '공구함(namespace)을 가져와요. using System; 을 쓰면 System.Console 을 Console 로 줄여 써요.', analogy: '🧰 공구함 가져오기.',
+        shape: 'using {T:공구함};', example: 'using System;', related: ['namespace', 'Console.WriteLine'], aliases: ['가져오기', '공구함', 'import', 'include'] },
+      { word: 'var', kind: 'syntax', group: '자료형', concept: 'var',
+        mean: '상자 종류를 컴퓨터가 값을 보고 알아서 정하게 해요.', analogy: '🏷️ "알아서 딱지 붙여 주세요".',
+        shape: 'var {N:이름} = {V:값};', example: 'var score = 90;   // int 가 돼요', related: ['string'], aliases: ['자동', '종류 자동', 'auto'] },
+
+      { word: 'Add', kind: 'tool', group: '묶음', concept: 'append',
+        mean: 'List 맨 뒤에 값을 하나 넣어요. (Python의 append)', analogy: '🚃 기차 맨 뒤에 칸 붙이기.',
+        shape: '{N:리스트}.Add({V:값});', example: 'List<int> scores = new List<int>();\nscores.Add(90);', related: ['List', 'Count'], aliases: ['추가', '넣기', 'append'] },
+      { word: 'Console.ReadLine', kind: 'tool', group: '입출력', concept: 'input', match: ['ReadLine'], sortAs: 'ReadLine',
+        mean: '키보드로 한 줄을 입력받아요. 받은 값은 항상 글자(string)예요.', analogy: '🪟 질문하고 대답을 기다리는 창구예요.',
+        shape: 'string {N:이름} = Console.ReadLine();', example: 'string name = Console.ReadLine();',
+        caution: '숫자로 쓰려면 int.Parse(Console.ReadLine()) 처럼 바꿔요.', related: ['int.Parse', 'Console.WriteLine'], aliases: ['입력', '키보드', 'input', 'scanf'] },
+      { word: 'Console.Write', kind: 'tool', group: '입출력', concept: 'printNoLine', match: ['Write'], sortAs: 'Write',
+        mean: '화면에 글자를 보여주고, 줄은 바꾸지 않아요.', analogy: '📢 줄바꿈 없는 확성기.',
+        shape: 'Console.Write({V:보여줄 것});', example: 'Console.Write("점수: ");', related: ['Console.WriteLine'], aliases: ['출력', '줄바꿈 없이'] },
+      { word: 'Console.WriteLine', kind: 'tool', group: '입출력', concept: 'print', match: ['WriteLine', 'Console'], sortAs: 'WriteLine',
+        mean: '화면에 글자를 보여주고 줄을 바꿔요. (Python print, C printf)', analogy: '📢 화면에 글자를 보여주는 확성기예요.',
+        shape: 'Console.WriteLine({V:보여줄 것});', example: 'Console.WriteLine("안녕하세요");', related: ['Console.Write', '$""', 'using'], aliases: ['출력', '화면', 'print', 'printf', '확성기'] },
+      { word: 'Count', kind: 'tool', group: '묶음', concept: 'len',
+        mean: 'List 에 든 값이 몇 개인지 알려줘요. (배열은 Length)', analogy: '📏 줄자.',
+        shape: '{N:리스트}.Count', example: 'List<int> scores = new List<int> { 90, 75 };\nConsole.WriteLine(scores.Count);', related: ['Length', 'List'], aliases: ['개수', '길이', 'len'] },
+      { word: 'int.Parse', kind: 'tool', group: '형 바꾸기', concept: 'toInt', match: ['Parse'], sortAs: 'Parse',
+        mean: '글자로 된 숫자를 정수로 바꿔요. "12" → 12', analogy: '🔢 글자를 숫자로 바꾸는 변환기.',
+        shape: 'int.Parse({V:"숫자 글자"})', example: 'int age = int.Parse("17");',
+        caution: '숫자가 아닌 글자를 넣으면 FormatException 으로 멈춰요.', related: ['Console.ReadLine'], aliases: ['변환', '숫자로', '형변환', 'atoi'] },
+      { word: 'Length', kind: 'tool', group: '묶음', concept: 'len',
+        mean: '배열의 칸 수, 문자열의 글자 수를 알려줘요.', analogy: '📏 줄자.',
+        shape: '{N:배열}.Length', example: 'int[] scores = {90, 75, 82};\nConsole.WriteLine(scores.Length);', related: ['Count'], aliases: ['길이', '개수', 'len', 'size'] },
+      { word: 'List', kind: 'tool', group: '묶음', concept: 'list',
+        mean: '칸 수를 늘렸다 줄였다 할 수 있는 목록이에요. (Python의 리스트와 비슷)', analogy: '🚃 칸을 붙였다 뗐다 하는 기차.',
+        shape: 'List<{T:종류}> {N:이름} = new List<{T:종류}>();', example: 'List<int> scores = new List<int>();\nscores.Add(90);',
+        caution: 'using System.Collections.Generic; 이 필요해요.', related: ['Add', 'Count', 'foreach'], aliases: ['리스트', '목록', '배열', 'vector'] },
+
+      { word: '$""', kind: 'symbol', group: '글자(문자열)', concept: 'format', match: ['$'],
+        mean: '보간 문자열이에요. 따옴표 앞의 $ 는 "{ } 안에 상자 값을 끼워 넣어라"는 표시예요. (Python f-string과 같아요)', analogy: '🧾 빈칸이 있는 안내문.',
+        shape: '$"…{{N:상자 이름}}…"', example: 'int score = 90;\nConsole.WriteLine($"점수: {score}점");',
+        caution: '$ 를 빼먹으면 {score} 가 글자 그대로 나와요.', related: ['Console.WriteLine', 'string'], aliases: ['포맷', '빈칸', 'f-string', '보간'] },
+      { word: '[ ]', kind: 'symbol', group: '묶음', concept: 'index', match: ['[', ']'],
+        mean: '배열을 만들 때 종류 뒤에 붙이고(int[]), 이름 뒤에 붙이면 그 번호 칸을 꺼내요. 칸 번호는 0번부터.', analogy: '🚃 칸 번호표.',
+        shape: '{T:종류}[] {N:이름} = {{V:값들}};', example: 'int[] scores = {90, 75, 82};\nConsole.WriteLine(scores[0]);',
+        caution: '없는 칸을 부르면 IndexOutOfRangeException 으로 멈춰요.', related: ['Length', 'foreach'], aliases: ['배열', '대괄호', '칸 번호', '인덱스'] },
+    ],
+  });
+})(typeof window !== 'undefined' ? window : globalThis);
